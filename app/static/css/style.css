@@ -647,6 +647,336 @@ a:hover {
     min-height: 100px;
 }
 
+/* Sobre Beer House — Rediseño visual aislado (.about-*) */
+.about-hero {
+    position: relative;
+    padding: 56px 0 44px;
+    text-align: center;
+    background: radial-gradient(circle at 50% 0%, rgba(212, 168, 83, 0.12) 0%, rgba(10, 10, 10, 0) 68%);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.about-hero-content {
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.about-hero-content .section-subtitle {
+    margin-bottom: 10px;
+}
+
+.about-hero-content h1 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(2.1rem, 4vw, 3rem);
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+    margin-bottom: 16px;
+}
+
+.about-hero-divider {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 18px;
+}
+
+.about-hero-divider span {
+    display: block;
+    width: 72px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold-primary), transparent);
+}
+
+.about-hero-lead {
+    font-size: 1.08rem;
+    line-height: 1.7;
+    color: #c8c8c8;
+    margin: 0 auto;
+    max-width: 600px;
+}
+
+.about-section {
+    padding: 64px 0;
+}
+
+.about-story-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 56px;
+    align-items: center;
+}
+
+.about-story-text .section-subtitle {
+    margin-bottom: 8px;
+}
+
+.about-story-text .section-title {
+    margin-bottom: 24px;
+}
+
+.about-story-paragraphs {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    max-width: 60ch;
+}
+
+.about-story-paragraphs p {
+    font-size: 1.02rem;
+    line-height: 1.85;
+    color: #d0d0d0;
+    margin: 0;
+}
+
+.about-story-frame {
+    position: relative;
+    padding: 10px;
+    border-radius: 12px;
+    background: linear-gradient(145deg, rgba(212, 168, 83, 0.22), rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(212, 168, 83, 0.25);
+    box-shadow: var(--shadow-soft);
+}
+
+.about-story-image {
+    width: 100%;
+    height: clamp(320px, 38vw, 440px);
+    background-size: cover;
+    background-position: center;
+    border-radius: 8px;
+    position: relative;
+    overflow: hidden;
+}
+
+.about-story-image::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(10, 10, 10, 0.05) 0%, rgba(10, 10, 10, 0.35) 100%);
+}
+
+.about-values-section {
+    padding-top: 24px;
+}
+
+.about-section-header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.about-values-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+    align-items: stretch;
+}
+
+.about-value-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 36px 28px;
+    background: linear-gradient(180deg, #1d1d1d 0%, #151515 100%);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 10px;
+    transition: transform 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+}
+
+.about-value-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(212, 168, 83, 0.55);
+    background: linear-gradient(180deg, #22201b 0%, #161616 100%);
+}
+
+.about-value-icon {
+    width: 72px;
+    height: 72px;
+    margin-bottom: 22px;
+    background: radial-gradient(circle, rgba(212, 168, 83, 0.2) 0%, rgba(212, 168, 83, 0.04) 75%);
+    border: 1px solid rgba(212, 168, 83, 0.5);
+    box-shadow: inset 0 0 12px rgba(212, 168, 83, 0.12);
+}
+
+.about-value-card .value-title {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 12px;
+}
+
+.about-value-card .value-description {
+    font-size: 0.96rem;
+    line-height: 1.7;
+    color: #c0c0c0;
+    margin: 0;
+}
+
+.about-contact-section {
+    padding-top: 24px;
+    padding-bottom: 84px;
+}
+
+.about-contact-wrapper {
+    background: linear-gradient(145deg, #191919 0%, #121212 100%);
+    border: 1px solid rgba(212, 168, 83, 0.22);
+    border-radius: 12px;
+    padding: 48px;
+    box-shadow: var(--shadow-soft);
+}
+
+.about-contact-grid {
+    display: grid;
+    grid-template-columns: 0.95fr 1.05fr;
+    gap: 48px;
+    align-items: start;
+}
+
+.about-contact-details .section-subtitle {
+    margin-bottom: 8px;
+}
+
+.about-contact-title {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(1.7rem, 2.6vw, 2.15rem);
+    color: var(--text-primary);
+    margin-bottom: 14px;
+}
+
+.about-contact-lead {
+    font-size: 1rem;
+    line-height: 1.75;
+    color: #c2c2c2;
+    margin-bottom: 30px;
+    max-width: 44ch;
+}
+
+.about-contact-info {
+    gap: 14px;
+}
+
+.about-contact-item {
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: #dcdcdc;
+    font-size: 0.96rem;
+}
+
+.about-contact-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: rgba(212, 168, 83, 0.12);
+    border: 1px solid rgba(212, 168, 83, 0.3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.about-contact-form-card {
+    background: rgba(10, 10, 10, 0.55);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 32px;
+}
+
+.about-contact-form {
+    gap: 18px;
+}
+
+.about-contact-form .form-group {
+    margin-bottom: 0;
+}
+
+.about-contact-form .form-label {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: #d6d6d6;
+    margin-bottom: 8px;
+}
+
+.about-contact-form .form-input {
+    width: 100%;
+    padding: 12px 14px;
+    background: #171717;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-size: 0.96rem;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.about-contact-form .form-input::placeholder {
+    color: #7c7c7c;
+}
+
+.about-contact-form .form-input:focus {
+    outline: none;
+    background: #1c1c1c;
+    border-color: var(--gold-primary);
+    box-shadow: 0 0 0 3px rgba(212, 168, 83, 0.18);
+}
+
+.about-contact-submit {
+    width: 100%;
+    padding: 13px 24px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    margin-top: 4px;
+}
+
+@media (max-width: 992px) {
+    .about-section {
+        padding: 48px 0;
+    }
+
+    .about-story-grid,
+    .about-contact-grid {
+        grid-template-columns: 1fr;
+        gap: 32px;
+    }
+
+    .about-values-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+    }
+
+    .about-contact-wrapper {
+        padding: 32px 24px;
+    }
+}
+
+@media (max-width: 640px) {
+    .about-hero {
+        padding: 40px 0 32px;
+    }
+
+    .about-section {
+        padding: 36px 0;
+    }
+
+    .about-values-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .about-story-image {
+        height: 260px;
+    }
+
+    .about-contact-wrapper {
+        padding: 24px 16px;
+    }
+
+    .about-contact-form-card {
+        padding: 20px 16px;
+    }
+}
+
 /* ============================================
    CART PAGE STYLES
    ============================================ */
