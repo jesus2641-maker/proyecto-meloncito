@@ -62,37 +62,75 @@ class Carrito:
             list[dict]: Lista de diccionarios con cada ítem, su variante, producto y oferta.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Consultar ítems uniendo variantes, productos y ofertas vigentes (por variante o producto)
-        cursor.execute("""
-            SELECT ci.id_item, ci.cantidad, v.id_variante, v.presentacion,
-                   v.precio, p.nombre_producto, p.id_producto,
-                   o.id_oferta, o.precio_oferta, o.descuento_porcentaje,
-                   o.titulo as oferta_titulo
-            FROM carrito_items ci
-            JOIN variantes_producto v ON ci.id_variante = v.id_variante
-            JOIN productos p ON v.id_producto = p.id_producto
-            LEFT JOIN ofertas o ON (o.id_variante = v.id_variante OR (o.id_variante IS NULL AND o.id_producto = p.id_producto))
-                AND o.activa = TRUE
-                AND (o.fecha_inicio IS NULL OR o.fecha_inicio <= NOW())
-                AND (o.fecha_fin IS NULL OR o.fecha_fin > NOW())
-                AND o.id_oferta = (
-                    SELECT o2.id_oferta
-                    FROM ofertas o2
-                    WHERE (o2.id_variante = v.id_variante OR (o2.id_variante IS NULL AND o2.id_producto = p.id_producto))
-                        AND o2.activa = TRUE
-                        AND (o2.fecha_inicio IS NULL OR o2.fecha_inicio <= NOW())
-                        AND (o2.fecha_fin IS NULL OR o2.fecha_fin > NOW())
-                    ORDER BY (o2.id_variante IS NOT NULL) DESC, o2.fecha_creacion DESC, o2.id_oferta DESC
-                    LIMIT 1
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Consulta principal: ítems del carrito con su variante y producto (sin JOIN a ofertas)
+            cursor.execute("""
+                SELECT ci.id_item, ci.cantidad, v.id_variante, v.presentacion,
+                       v.precio, p.nombre_producto, p.id_producto
+                FROM carrito_items ci
+                JOIN variantes_producto v ON ci.id_variante = v.id_variante
+                JOIN productos p ON v.id_producto = p.id_producto
+                WHERE ci.id_carrito = %s
+            """, (id_carrito,))
+            items = cursor.fetchall()
+
+            if not items:
+                return []
+
+            variante_ids = list({item["id_variante"] for item in items})
+            producto_ids = list({item["id_producto"] for item in items})
+            ph_variantes = ", ".join(["%s"] * len(variante_ids))
+            ph_productos = ", ".join(["%s"] * len(producto_ids))
+
+            # Segunda consulta: ofertas vigentes para las variantes o productos del carrito
+            cursor.execute(f"""
+                SELECT o.id_oferta, o.id_variante, o.id_producto,
+                       o.precio_oferta, o.descuento_porcentaje,
+                       o.titulo AS oferta_titulo
+                FROM ofertas o
+                WHERE o.activa = TRUE
+                  AND (o.fecha_inicio IS NULL OR o.fecha_inicio <= NOW())
+                  AND (o.fecha_fin IS NULL OR o.fecha_fin > NOW())
+                  AND (
+                      o.id_variante IN ({ph_variantes})
+                      OR (o.id_variante IS NULL AND o.id_producto IN ({ph_productos}))
+                  )
+                ORDER BY (o.id_variante IS NOT NULL) DESC, o.fecha_creacion DESC, o.id_oferta DESC
+            """, tuple(variante_ids + producto_ids))
+            ofertas = cursor.fetchall()
+
+            # Priorizar oferta de variante sobre oferta de producto; dentro de cada grupo gana la primera
+            ofertas_por_variante = {}
+            ofertas_por_producto = {}
+            for oferta in ofertas:
+                if oferta["id_variante"] is not None:
+                    ofertas_por_variante.setdefault(oferta["id_variante"], oferta)
+                else:
+                    ofertas_por_producto.setdefault(oferta["id_producto"], oferta)
+
+            for item in items:
+                oferta = (
+                    ofertas_por_variante.get(item["id_variante"])
+                    or ofertas_por_producto.get(item["id_producto"])
                 )
-            WHERE ci.id_carrito = %s
-        """, (id_carrito,))
-        # Obtener todas las filas coincidentes
-        items = cursor.fetchall()
-        cursor.close()
-        conn.close()
-        return items
+                if oferta:
+                    item["id_oferta"] = oferta["id_oferta"]
+                    item["precio_oferta"] = oferta["precio_oferta"]
+                    item["descuento_porcentaje"] = oferta["descuento_porcentaje"]
+                    item["oferta_titulo"] = oferta["oferta_titulo"]
+                else:
+                    item["id_oferta"] = None
+                    item["precio_oferta"] = None
+                    item["descuento_porcentaje"] = None
+                    item["oferta_titulo"] = None
+
+            return items
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def vaciar(id_carrito):
