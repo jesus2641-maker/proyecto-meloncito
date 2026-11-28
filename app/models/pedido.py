@@ -70,15 +70,19 @@ class Pedido:
             int: ID autogenerado del pedido creado.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("""
-            INSERT INTO pedidos (id_usuario, id_direccion, id_metodo_pago, total)
-            VALUES (%s, %s, %s, %s)
-        """, (id_usuario, id_direccion, id_metodo_pago, total))
-        conn.commit()
-        id_pedido = cursor.lastrowid
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO pedidos (id_usuario, id_direccion, id_metodo_pago, total)
+                VALUES (%s, %s, %s, %s)
+            """, (id_usuario, id_direccion, id_metodo_pago, total))
+            conn.commit()
+            id_pedido = cursor.lastrowid
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return id_pedido
 
     @staticmethod
@@ -191,20 +195,24 @@ class Pedido:
             list[dict]: Lista de pedidos con estado, dirección y tipo de pago.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT pe.id_pedido, pe.total, pe.fecha_pedido, es.nombre_estado,
-                   d.linea_direccion, d.ciudad, mp.tipo AS tipo_pago
-            FROM pedidos pe
-            JOIN estados_pedido es ON pe.id_estado = es.id_estado
-            LEFT JOIN direcciones d ON pe.id_direccion = d.id_direccion
-            LEFT JOIN metodos_pago mp ON pe.id_metodo_pago = mp.id_metodo_pago
-            WHERE pe.id_usuario = %s
-            ORDER BY pe.fecha_pedido DESC
-        """, (id_usuario,))
-        pedidos = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT pe.id_pedido, pe.total, pe.fecha_pedido, es.nombre_estado,
+                       d.linea_direccion, d.ciudad, mp.tipo AS tipo_pago
+                FROM pedidos pe
+                JOIN estados_pedido es ON pe.id_estado = es.id_estado
+                LEFT JOIN direcciones d ON pe.id_direccion = d.id_direccion
+                LEFT JOIN metodos_pago mp ON pe.id_metodo_pago = mp.id_metodo_pago
+                WHERE pe.id_usuario = %s
+                ORDER BY pe.fecha_pedido DESC
+            """, (id_usuario,))
+            pedidos = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return pedidos
 
     @staticmethod
@@ -220,31 +228,35 @@ class Pedido:
             list[dict]: Lista de pedidos con datos del cliente, dirección y método de pago.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        query = """
-            SELECT pe.id_pedido, pe.id_usuario, pe.total, pe.fecha_pedido,
-                   es.id_estado, es.nombre_estado,
-                   u.nombre AS usuario_nombre, u.apellido AS usuario_apellido, u.email AS usuario_email,
-                   d.linea_direccion, d.ciudad,
-                   mp.tipo AS tipo_pago
-            FROM pedidos pe
-            JOIN estados_pedido es ON pe.id_estado = es.id_estado
-            JOIN usuarios u ON pe.id_usuario = u.id_usuario
-            LEFT JOIN direcciones d ON pe.id_direccion = d.id_direccion
-            LEFT JOIN metodos_pago mp ON pe.id_metodo_pago = mp.id_metodo_pago
-        """
-        params = []
-        # Agregar cláusula WHERE solo si se especificó un estado de filtro
-        if filtro_estado:
-            query += " WHERE es.nombre_estado = %s"
-            params.append(filtro_estado)
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            query = """
+                SELECT pe.id_pedido, pe.id_usuario, pe.total, pe.fecha_pedido,
+                       es.id_estado, es.nombre_estado,
+                       u.nombre AS usuario_nombre, u.apellido AS usuario_apellido, u.email AS usuario_email,
+                       d.linea_direccion, d.ciudad,
+                       mp.tipo AS tipo_pago
+                FROM pedidos pe
+                JOIN estados_pedido es ON pe.id_estado = es.id_estado
+                JOIN usuarios u ON pe.id_usuario = u.id_usuario
+                LEFT JOIN direcciones d ON pe.id_direccion = d.id_direccion
+                LEFT JOIN metodos_pago mp ON pe.id_metodo_pago = mp.id_metodo_pago
+            """
+            params = []
+            # Agregar cláusula WHERE solo si se especificó un estado de filtro
+            if filtro_estado:
+                query += " WHERE es.nombre_estado = %s"
+                params.append(filtro_estado)
 
-        query += " ORDER BY pe.fecha_pedido DESC"
+            query += " ORDER BY pe.fecha_pedido DESC"
 
-        cursor.execute(query, tuple(params))
-        pedidos = cursor.fetchall()
-        cursor.close()
-        conn.close()
+            cursor.execute(query, tuple(params))
+            pedidos = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return pedidos
 
     @staticmethod
@@ -260,23 +272,27 @@ class Pedido:
             dict | None: Diccionario con los datos del pedido o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT pe.id_pedido, pe.id_usuario, pe.total, pe.fecha_pedido,
-                   es.id_estado, es.nombre_estado,
-                   d.alias AS dir_alias, d.linea_direccion, d.ciudad, d.departamento, d.codigo_postal,
-                   mp.tipo AS tipo_pago, mp.detalle AS detalle_pago,
-                   u.nombre AS usuario_nombre, u.apellido AS usuario_apellido, u.email AS usuario_email, u.telefono AS usuario_telefono
-            FROM pedidos pe
-            JOIN estados_pedido es ON pe.id_estado = es.id_estado
-            LEFT JOIN direcciones d ON pe.id_direccion = d.id_direccion
-            LEFT JOIN metodos_pago mp ON pe.id_metodo_pago = mp.id_metodo_pago
-            LEFT JOIN usuarios u ON pe.id_usuario = u.id_usuario
-            WHERE pe.id_pedido = %s
-        """, (id_pedido,))
-        pedido = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT pe.id_pedido, pe.id_usuario, pe.total, pe.fecha_pedido,
+                       es.id_estado, es.nombre_estado,
+                       d.alias AS dir_alias, d.linea_direccion, d.ciudad, d.departamento, d.codigo_postal,
+                       mp.tipo AS tipo_pago, mp.detalle AS detalle_pago,
+                       u.nombre AS usuario_nombre, u.apellido AS usuario_apellido, u.email AS usuario_email, u.telefono AS usuario_telefono
+                FROM pedidos pe
+                JOIN estados_pedido es ON pe.id_estado = es.id_estado
+                LEFT JOIN direcciones d ON pe.id_direccion = d.id_direccion
+                LEFT JOIN metodos_pago mp ON pe.id_metodo_pago = mp.id_metodo_pago
+                LEFT JOIN usuarios u ON pe.id_usuario = u.id_usuario
+                WHERE pe.id_pedido = %s
+            """, (id_pedido,))
+            pedido = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return pedido
 
     @staticmethod
@@ -427,11 +443,15 @@ class Pedido:
             list[dict]: Lista de filas de la tabla `estados_pedido`.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM estados_pedido ORDER BY id_estado ASC")
-        estados = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT * FROM estados_pedido ORDER BY id_estado ASC")
+            estados = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return estados
 
     @staticmethod
@@ -445,43 +465,47 @@ class Pedido:
             dict: Diccionario con los cinco indicadores del dashboard.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
 
-        # 1. Total ventas y total de pedidos (excluyendo cancelados y pagos incompletos/reembolsados)
-        cursor.execute(
-            """
-            SELECT COALESCE(SUM(pe.total), 0) AS total_ventas,
-                   COUNT(pe.id_pedido) AS total_pedidos
-            FROM pedidos pe
-            WHERE pe.id_estado != %s
-              AND (
-                NOT EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido)
-                OR EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido AND pg.estado = 'completado')
-              )
-            """,
-            (ESTADO_CANCELADO,)
-        )
-        ventas_row = cursor.fetchone()
-        total_ventas = ventas_row["total_ventas"] if ventas_row else 0
-        total_pedidos = ventas_row["total_pedidos"] if ventas_row else 0
+            # 1. Total ventas y total de pedidos (excluyendo cancelados y pagos incompletos/reembolsados)
+            cursor.execute(
+                """
+                SELECT COALESCE(SUM(pe.total), 0) AS total_ventas,
+                       COUNT(pe.id_pedido) AS total_pedidos
+                FROM pedidos pe
+                WHERE pe.id_estado != %s
+                  AND (
+                    NOT EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido)
+                    OR EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido AND pg.estado = 'completado')
+                  )
+                """,
+                (ESTADO_CANCELADO,)
+            )
+            ventas_row = cursor.fetchone()
+            total_ventas = ventas_row["total_ventas"] if ventas_row else 0
+            total_pedidos = ventas_row["total_pedidos"] if ventas_row else 0
 
-        # 3. Pedidos pendientes por gestionar
-        cursor.execute(
-            "SELECT COUNT(*) AS pedidos_pendientes FROM pedidos WHERE id_estado = %s",
-            (ESTADO_PENDIENTE,)
-        )
-        pedidos_pendientes = cursor.fetchone()["pedidos_pendientes"]
+            # 3. Pedidos pendientes por gestionar
+            cursor.execute(
+                "SELECT COUNT(*) AS pedidos_pendientes FROM pedidos WHERE id_estado = %s",
+                (ESTADO_PENDIENTE,)
+            )
+            pedidos_pendientes = cursor.fetchone()["pedidos_pendientes"]
 
-        # 4. Total de productos registrados en el catálogo
-        cursor.execute("SELECT COUNT(*) AS total_productos FROM productos")
-        total_productos = cursor.fetchone()["total_productos"]
+            # 4. Total de productos registrados en el catálogo
+            cursor.execute("SELECT COUNT(*) AS total_productos FROM productos")
+            total_productos = cursor.fetchone()["total_productos"]
 
-        # 5. Total de usuarios registrados
-        cursor.execute("SELECT COUNT(*) AS total_usuarios FROM usuarios")
-        total_usuarios = cursor.fetchone()["total_usuarios"]
+            # 5. Total de usuarios registrados
+            cursor.execute("SELECT COUNT(*) AS total_usuarios FROM usuarios")
+            total_usuarios = cursor.fetchone()["total_usuarios"]
 
-        cursor.close()
-        conn.close()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
         return {
             "total_ventas": total_ventas,
@@ -509,14 +533,18 @@ class PedidoDetalle:
             precio_unitario (Decimal | float): Precio unitario aplicado.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("""
-            INSERT INTO pedido_detalle (id_pedido, id_variante, cantidad, precio_unitario)
-            VALUES (%s, %s, %s, %s)
-        """, (id_pedido, id_variante, cantidad, precio_unitario))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO pedido_detalle (id_pedido, id_variante, cantidad, precio_unitario)
+                VALUES (%s, %s, %s, %s)
+            """, (id_pedido, id_variante, cantidad, precio_unitario))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def listar_por_pedido(id_pedido):
@@ -530,17 +558,21 @@ class PedidoDetalle:
             list[dict]: Lista de líneas de detalle del pedido.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT pd.id_detalle, pd.cantidad, pd.precio_unitario,
-                   (pd.cantidad * pd.precio_unitario) AS subtotal,
-                   v.id_variante, v.presentacion, v.sku, p.nombre_producto, p.marca
-            FROM pedido_detalle pd
-            JOIN variantes_producto v ON pd.id_variante = v.id_variante
-            JOIN productos p ON v.id_producto = p.id_producto
-            WHERE pd.id_pedido = %s
-        """, (id_pedido,))
-        detalles = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT pd.id_detalle, pd.cantidad, pd.precio_unitario,
+                       (pd.cantidad * pd.precio_unitario) AS subtotal,
+                       v.id_variante, v.presentacion, v.sku, p.nombre_producto, p.marca
+                FROM pedido_detalle pd
+                JOIN variantes_producto v ON pd.id_variante = v.id_variante
+                JOIN productos p ON v.id_producto = p.id_producto
+                WHERE pd.id_pedido = %s
+            """, (id_pedido,))
+            detalles = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return detalles

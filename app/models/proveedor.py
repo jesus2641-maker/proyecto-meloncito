@@ -30,35 +30,39 @@ class Proveedor:
             list[dict]: Lista de proveedores ordenados alfabéticamente.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # WHERE 1=1 permite concatenar filtros opcionales dinámicamente de forma limpia
-        query = """
-            SELECT p.id_proveedor, p.nombre, p.identificacion, p.activo, p.fecha_registro,
-                   COUNT(c.id_compra) AS total_compras,
-                   COALESCE(SUM(c.total), 0) AS total_monto_compras
-            FROM proveedores p
-            LEFT JOIN compras c ON p.id_proveedor = c.id_proveedor
-            WHERE 1=1
-        """
-        params = []
-        # Aplicar filtro de estado activo si se solicita
-        if activos_solo:
-            query += " AND p.activo = TRUE"
-        # Aplicar filtro de búsqueda por nombre o NIT/identificación usando LIKE
-        if busqueda:
-            query += " AND (p.nombre LIKE %s OR p.identificacion LIKE %s)"
-            b_param = f"%{busqueda}%"
-            params.extend([b_param, b_param])
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # WHERE 1=1 permite concatenar filtros opcionales dinámicamente de forma limpia
+            query = """
+                SELECT p.id_proveedor, p.nombre, p.identificacion, p.activo, p.fecha_registro,
+                       COUNT(c.id_compra) AS total_compras,
+                       COALESCE(SUM(c.total), 0) AS total_monto_compras
+                FROM proveedores p
+                LEFT JOIN compras c ON p.id_proveedor = c.id_proveedor
+                WHERE 1=1
+            """
+            params = []
+            # Aplicar filtro de estado activo si se solicita
+            if activos_solo:
+                query += " AND p.activo = TRUE"
+            # Aplicar filtro de búsqueda por nombre o NIT/identificación usando LIKE
+            if busqueda:
+                query += " AND (p.nombre LIKE %s OR p.identificacion LIKE %s)"
+                b_param = f"%{busqueda}%"
+                params.extend([b_param, b_param])
 
-        # Agrupar por proveedor para calcular agregaciones COUNT y SUM
-        query += """
-            GROUP BY p.id_proveedor, p.nombre, p.identificacion, p.activo, p.fecha_registro
-            ORDER BY p.nombre ASC
-        """
-        cursor.execute(query, params)
-        proveedores = cursor.fetchall()
-        cursor.close()
-        conn.close()
+            # Agrupar por proveedor para calcular agregaciones COUNT y SUM
+            query += """
+                GROUP BY p.id_proveedor, p.nombre, p.identificacion, p.activo, p.fecha_registro
+                ORDER BY p.nombre ASC
+            """
+            cursor.execute(query, params)
+            proveedores = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return proveedores
 
     @staticmethod
@@ -73,19 +77,23 @@ class Proveedor:
             dict | None: Diccionario con datos y totales del proveedor, o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT p.id_proveedor, p.nombre, p.identificacion, p.activo, p.fecha_registro,
-                   COUNT(c.id_compra) AS total_compras,
-                   COALESCE(SUM(c.total), 0) AS total_monto_compras
-            FROM proveedores p
-            LEFT JOIN compras c ON p.id_proveedor = c.id_proveedor
-            WHERE p.id_proveedor = %s
-            GROUP BY p.id_proveedor, p.nombre, p.identificacion, p.activo, p.fecha_registro
-        """, (id_proveedor,))
-        proveedor = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT p.id_proveedor, p.nombre, p.identificacion, p.activo, p.fecha_registro,
+                       COUNT(c.id_compra) AS total_compras,
+                       COALESCE(SUM(c.total), 0) AS total_monto_compras
+                FROM proveedores p
+                LEFT JOIN compras c ON p.id_proveedor = c.id_proveedor
+                WHERE p.id_proveedor = %s
+                GROUP BY p.id_proveedor, p.nombre, p.identificacion, p.activo, p.fecha_registro
+            """, (id_proveedor,))
+            proveedor = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return proveedor
 
     @staticmethod
@@ -116,16 +124,20 @@ class Proveedor:
             raise ValueError(error_msg)
 
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """INSERT INTO proveedores (nombre, identificacion)
-               VALUES (%s, %s)""",
-            (nombre, identificacion)
-        )
-        conn.commit()
-        nuevo_id = cursor.lastrowid
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """INSERT INTO proveedores (nombre, identificacion)
+                   VALUES (%s, %s)""",
+                (nombre, identificacion)
+            )
+            conn.commit()
+            nuevo_id = cursor.lastrowid
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return nuevo_id
 
     @staticmethod
@@ -154,16 +166,20 @@ class Proveedor:
             raise ValueError(error_msg)
 
         conn = get_connection()
-        cursor = conn.cursor()
-        # Convertir el booleano `activo` a 1 o 0 para MySQL
-        cursor.execute("""
-            UPDATE proveedores
-            SET nombre = %s, identificacion = %s, activo = %s
-            WHERE id_proveedor = %s
-        """, (nombre, identificacion, 1 if activo else 0, id_proveedor))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            # Convertir el booleano `activo` a 1 o 0 para MySQL
+            cursor.execute("""
+                UPDATE proveedores
+                SET nombre = %s, identificacion = %s, activo = %s
+                WHERE id_proveedor = %s
+            """, (nombre, identificacion, 1 if activo else 0, id_proveedor))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def toggle_activo(id_proveedor):
@@ -174,11 +190,15 @@ class Proveedor:
             id_proveedor (int): ID del proveedor a conmutar.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("UPDATE proveedores SET activo = NOT activo WHERE id_proveedor = %s", (id_proveedor,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE proveedores SET activo = NOT activo WHERE id_proveedor = %s", (id_proveedor,))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def eliminar(id_proveedor):

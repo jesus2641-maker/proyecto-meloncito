@@ -394,18 +394,22 @@ def inventario():
 
     # Consulta directa a la base de datos para obtener productos activos y sus variantes
     conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    cursor.execute("""
-        SELECT p.id_producto, p.nombre_producto, p.marca,
-               v.id_variante, v.presentacion, v.precio, v.stock, v.sku
-        FROM productos p
-        JOIN variantes_producto v ON v.id_producto = p.id_producto
-        WHERE p.activo = TRUE
-        ORDER BY p.nombre_producto, v.presentacion
-    """)
-    rows = cursor.fetchall()
-    cursor.close()
-    conn.close()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT p.id_producto, p.nombre_producto, p.marca,
+                   v.id_variante, v.presentacion, v.precio, v.stock, v.sku
+            FROM productos p
+            JOIN variantes_producto v ON v.id_producto = p.id_producto
+            WHERE p.activo = TRUE
+            ORDER BY p.nombre_producto, v.presentacion
+        """)
+        rows = cursor.fetchall()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
 
     # Transforma cada fila agregando la bandera de alerta de stock crítico
     resultado = []
@@ -445,55 +449,59 @@ def estadisticas():
     from app.utils.db import get_connection
 
     conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
 
-    # Total pedidos y ventas acumuladas
-    cursor.execute("""
-        SELECT COUNT(*) AS total_pedidos,
-               COALESCE(SUM(total), 0) AS ventas_totales
-        FROM pedidos
-    """)
-    ventas = cursor.fetchone()
+        # Total pedidos y ventas acumuladas
+        cursor.execute("""
+            SELECT COUNT(*) AS total_pedidos,
+                   COALESCE(SUM(total), 0) AS ventas_totales
+            FROM pedidos
+        """)
+        ventas = cursor.fetchone()
 
-    # Conteo de pedidos agrupados por estado
-    cursor.execute("""
-        SELECT es.nombre_estado, COUNT(*) AS cantidad
-        FROM pedidos pe
-        JOIN estados_pedido es ON pe.id_estado = es.id_estado
-        GROUP BY es.nombre_estado
-    """)
-    estados = cursor.fetchall()
+        # Conteo de pedidos agrupados por estado
+        cursor.execute("""
+            SELECT es.nombre_estado, COUNT(*) AS cantidad
+            FROM pedidos pe
+            JOIN estados_pedido es ON pe.id_estado = es.id_estado
+            GROUP BY es.nombre_estado
+        """)
+        estados = cursor.fetchall()
 
-    # Top 5 productos/variantes más vendidos por unidades e ingresos
-    cursor.execute("""
-        SELECT p.nombre_producto, v.presentacion,
-               SUM(pd.cantidad) AS unidades_vendidas,
-               SUM(pd.cantidad * pd.precio_unitario) AS ingresos
-        FROM pedido_detalle pd
-        JOIN variantes_producto v ON pd.id_variante = v.id_variante
-        JOIN productos p ON v.id_producto = p.id_producto
-        GROUP BY p.id_producto, v.id_variante
-        ORDER BY unidades_vendidas DESC
-        LIMIT 5
-    """)
-    top_productos = cursor.fetchall()
+        # Top 5 productos/variantes más vendidos por unidades e ingresos
+        cursor.execute("""
+            SELECT p.nombre_producto, v.presentacion,
+                   SUM(pd.cantidad) AS unidades_vendidas,
+                   SUM(pd.cantidad * pd.precio_unitario) AS ingresos
+            FROM pedido_detalle pd
+            JOIN variantes_producto v ON pd.id_variante = v.id_variante
+            JOIN productos p ON v.id_producto = p.id_producto
+            GROUP BY p.id_producto, v.id_variante
+            ORDER BY unidades_vendidas DESC
+            LIMIT 5
+        """)
+        top_productos = cursor.fetchall()
 
-    # Total de usuarios activos en el sistema
-    cursor.execute("SELECT COUNT(*) AS total FROM usuarios WHERE activo = TRUE")
-    usuarios = cursor.fetchone()
+        # Total de usuarios activos en el sistema
+        cursor.execute("SELECT COUNT(*) AS total FROM usuarios WHERE activo = TRUE")
+        usuarios = cursor.fetchone()
 
-    # Cantidad de variantes activas con stock crítico (<= 5 unidades)
-    cursor.execute("""
-        SELECT COUNT(*) AS total
-        FROM variantes_producto v
-        JOIN productos p ON v.id_producto = p.id_producto
-        WHERE v.stock <= 5 AND p.activo = TRUE
-    """)
-    stock_critico = cursor.fetchone()
+        # Cantidad de variantes activas con stock crítico (<= 5 unidades)
+        cursor.execute("""
+            SELECT COUNT(*) AS total
+            FROM variantes_producto v
+            JOIN productos p ON v.id_producto = p.id_producto
+            WHERE v.stock <= 5 AND p.activo = TRUE
+        """)
+        stock_critico = cursor.fetchone()
 
-    # Libera cursor y conexión a la base de datos
-    cursor.close()
-    conn.close()
+        # Libera cursor y conexión a la base de datos
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
 
     return _ok({
         "pedidos": {

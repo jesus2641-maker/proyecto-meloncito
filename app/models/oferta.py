@@ -28,23 +28,27 @@ class Oferta:
                 desde la más reciente.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Se usa LEFT JOIN en categorías y variantes porque una oferta puede aplicar a todo un producto
-        cursor.execute("""
-            SELECT o.*, p.nombre_producto, p.marca, p.imagen_url,
-                   GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
-                   v.presentacion, v.precio as precio_original
-            FROM ofertas o
-            JOIN productos p ON o.id_producto = p.id_producto
-            LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
-            LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
-            LEFT JOIN variantes_producto v ON o.id_variante = v.id_variante
-            GROUP BY o.id_oferta, p.nombre_producto, p.marca, p.imagen_url, v.presentacion, v.precio
-            ORDER BY o.fecha_creacion DESC
-        """)
-        ofertas = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Se usa LEFT JOIN en categorías y variantes porque una oferta puede aplicar a todo un producto
+            cursor.execute("""
+                SELECT o.*, p.nombre_producto, p.marca, p.imagen_url,
+                       GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
+                       v.presentacion, v.precio as precio_original
+                FROM ofertas o
+                JOIN productos p ON o.id_producto = p.id_producto
+                LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
+                LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
+                LEFT JOIN variantes_producto v ON o.id_variante = v.id_variante
+                GROUP BY o.id_oferta, p.nombre_producto, p.marca, p.imagen_url, v.presentacion, v.precio
+                ORDER BY o.fecha_creacion DESC
+            """)
+            ofertas = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return ofertas
 
     @staticmethod
@@ -59,25 +63,29 @@ class Oferta:
             list[dict]: Lista de ofertas vigentes para mostrar en la tienda.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Consultar ofertas habilitadas cuya fecha de finalización aún no ha vencido
-        cursor.execute("""
-            SELECT o.*, p.nombre_producto, p.marca, p.imagen_url,
-                   GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
-                   v.presentacion, v.precio as precio_original
-            FROM ofertas o
-            JOIN productos p ON o.id_producto = p.id_producto
-            LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
-            LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
-            LEFT JOIN variantes_producto v ON o.id_variante = v.id_variante
-            WHERE o.activa = TRUE
-              AND (o.fecha_fin IS NULL OR o.fecha_fin > NOW())
-            GROUP BY o.id_oferta, p.nombre_producto, p.marca, p.imagen_url, v.presentacion, v.precio
-            ORDER BY o.fecha_creacion DESC
-        """)
-        ofertas = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Consultar ofertas habilitadas cuya fecha de finalización aún no ha vencido
+            cursor.execute("""
+                SELECT o.*, p.nombre_producto, p.marca, p.imagen_url,
+                       GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
+                       v.presentacion, v.precio as precio_original
+                FROM ofertas o
+                JOIN productos p ON o.id_producto = p.id_producto
+                LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
+                LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
+                LEFT JOIN variantes_producto v ON o.id_variante = v.id_variante
+                WHERE o.activa = TRUE
+                  AND (o.fecha_fin IS NULL OR o.fecha_fin > NOW())
+                GROUP BY o.id_oferta, p.nombre_producto, p.marca, p.imagen_url, v.presentacion, v.precio
+                ORDER BY o.fecha_creacion DESC
+            """)
+            ofertas = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return ofertas
 
     @staticmethod
@@ -92,18 +100,22 @@ class Oferta:
             dict | None: Diccionario con los datos de la oferta o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT o.*, p.nombre_producto, p.marca, p.imagen_url,
-                   v.presentacion, v.precio as precio_original
-            FROM ofertas o
-            JOIN productos p ON o.id_producto = p.id_producto
-            LEFT JOIN variantes_producto v ON o.id_variante = v.id_variante
-            WHERE o.id_oferta = %s
-        """, (id_oferta,))
-        oferta = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT o.*, p.nombre_producto, p.marca, p.imagen_url,
+                       v.presentacion, v.precio as precio_original
+                FROM ofertas o
+                JOIN productos p ON o.id_producto = p.id_producto
+                LEFT JOIN variantes_producto v ON o.id_variante = v.id_variante
+                WHERE o.id_oferta = %s
+            """, (id_oferta,))
+            oferta = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return oferta
 
     @staticmethod
@@ -143,16 +155,20 @@ class Oferta:
             int: ID autogenerado de la nueva oferta.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        # Insertar la oferta con parámetros preparados
-        cursor.execute("""
-            INSERT INTO ofertas (id_producto, id_variante, descuento_porcentaje, precio_oferta, titulo, descripcion, fecha_inicio, fecha_fin)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-        """, (id_producto, id_variante, descuento_porcentaje, precio_oferta, titulo, descripcion, fecha_inicio, fecha_fin))
-        conn.commit()
-        nuevo_id = cursor.lastrowid
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            # Insertar la oferta con parámetros preparados
+            cursor.execute("""
+                INSERT INTO ofertas (id_producto, id_variante, descuento_porcentaje, precio_oferta, titulo, descripcion, fecha_inicio, fecha_fin)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """, (id_producto, id_variante, descuento_porcentaje, precio_oferta, titulo, descripcion, fecha_inicio, fecha_fin))
+            conn.commit()
+            nuevo_id = cursor.lastrowid
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return nuevo_id
 
     @staticmethod
@@ -222,17 +238,21 @@ class Oferta:
             fecha_fin (datetime | str, optional): Fecha de finalización.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("""
-            UPDATE ofertas
-            SET id_producto = %s, id_variante = %s, descuento_porcentaje = %s, 
-                precio_oferta = %s, titulo = %s, descripcion = %s, 
-                activa = %s, fecha_inicio = %s, fecha_fin = %s
-            WHERE id_oferta = %s
-        """, (id_producto, id_variante, descuento_porcentaje, precio_oferta, titulo, descripcion, activa, fecha_inicio, fecha_fin, id_oferta))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                UPDATE ofertas
+                SET id_producto = %s, id_variante = %s, descuento_porcentaje = %s, 
+                    precio_oferta = %s, titulo = %s, descripcion = %s, 
+                    activa = %s, fecha_inicio = %s, fecha_fin = %s
+                WHERE id_oferta = %s
+            """, (id_producto, id_variante, descuento_porcentaje, precio_oferta, titulo, descripcion, activa, fecha_inicio, fecha_fin, id_oferta))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def toggle_activa(id_oferta):
@@ -243,12 +263,16 @@ class Oferta:
             id_oferta (int): ID de la oferta a conmutar.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        # `NOT activa` invierte el valor booleano actual directamente en SQL
-        cursor.execute("UPDATE ofertas SET activa = NOT activa WHERE id_oferta = %s", (id_oferta,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            # `NOT activa` invierte el valor booleano actual directamente en SQL
+            cursor.execute("UPDATE ofertas SET activa = NOT activa WHERE id_oferta = %s", (id_oferta,))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def eliminar(id_oferta):
@@ -259,8 +283,12 @@ class Oferta:
             id_oferta (int): ID de la oferta a eliminar.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM ofertas WHERE id_oferta = %s", (id_oferta,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM ofertas WHERE id_oferta = %s", (id_oferta,))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()

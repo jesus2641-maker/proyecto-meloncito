@@ -177,25 +177,29 @@ class Compra:
             list[dict]: Lista de compras ordenadas de la más reciente a la más antigua.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT c.id_compra, c.fecha_compra, c.total, c.fecha_registro,
-                   p.id_proveedor, p.nombre AS nombre_proveedor, p.identificacion AS identificacion_proveedor,
-                   u.id_usuario, u.nombre AS nombre_usuario, u.apellido AS apellido_usuario,
-                   COUNT(cd.id_detalle_compra) AS total_items,
-                   COALESCE(SUM(cd.cantidad), 0) AS total_unidades
-            FROM compras c
-            JOIN proveedores p ON c.id_proveedor = p.id_proveedor
-            JOIN usuarios u ON c.id_usuario = u.id_usuario
-            LEFT JOIN compra_detalle cd ON c.id_compra = cd.id_compra
-            GROUP BY c.id_compra, c.fecha_compra, c.total, c.fecha_registro,
-                     p.id_proveedor, p.nombre, p.identificacion,
-                     u.id_usuario, u.nombre, u.apellido
-            ORDER BY c.fecha_compra DESC, c.id_compra DESC
-        """)
-        compras = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT c.id_compra, c.fecha_compra, c.total, c.fecha_registro,
+                       p.id_proveedor, p.nombre AS nombre_proveedor, p.identificacion AS identificacion_proveedor,
+                       u.id_usuario, u.nombre AS nombre_usuario, u.apellido AS apellido_usuario,
+                       COUNT(cd.id_detalle_compra) AS total_items,
+                       COALESCE(SUM(cd.cantidad), 0) AS total_unidades
+                FROM compras c
+                JOIN proveedores p ON c.id_proveedor = p.id_proveedor
+                JOIN usuarios u ON c.id_usuario = u.id_usuario
+                LEFT JOIN compra_detalle cd ON c.id_compra = cd.id_compra
+                GROUP BY c.id_compra, c.fecha_compra, c.total, c.fecha_registro,
+                         p.id_proveedor, p.nombre, p.identificacion,
+                         u.id_usuario, u.nombre, u.apellido
+                ORDER BY c.fecha_compra DESC, c.id_compra DESC
+            """)
+            compras = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return compras
 
     @staticmethod
@@ -211,19 +215,23 @@ class Compra:
             dict | None: Diccionario con la cabecera de la compra o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT c.id_compra, c.fecha_compra, c.total, c.fecha_registro,
-                   p.id_proveedor, p.nombre AS nombre_proveedor, p.identificacion AS identificacion_proveedor,
-                   u.id_usuario, u.nombre AS nombre_usuario, u.apellido AS apellido_usuario, u.email AS email_usuario
-            FROM compras c
-            JOIN proveedores p ON c.id_proveedor = p.id_proveedor
-            JOIN usuarios u ON c.id_usuario = u.id_usuario
-            WHERE c.id_compra = %s
-        """, (id_compra,))
-        compra = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT c.id_compra, c.fecha_compra, c.total, c.fecha_registro,
+                       p.id_proveedor, p.nombre AS nombre_proveedor, p.identificacion AS identificacion_proveedor,
+                       u.id_usuario, u.nombre AS nombre_usuario, u.apellido AS apellido_usuario, u.email AS email_usuario
+                FROM compras c
+                JOIN proveedores p ON c.id_proveedor = p.id_proveedor
+                JOIN usuarios u ON c.id_usuario = u.id_usuario
+                WHERE c.id_compra = %s
+            """, (id_compra,))
+            compra = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return compra
 
     @staticmethod
@@ -237,32 +245,36 @@ class Compra:
                 y `compras_mes_actual`.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        
-        # Métricas globales y del mes actual en una sola consulta agregada
-        cursor.execute("""
-            SELECT 
-                COALESCE(SUM(total), 0) AS gasto_total,
-                COUNT(id_compra) AS total_compras,
-                COALESCE(SUM(CASE 
-                    WHEN MONTH(fecha_compra) = MONTH(CURRENT_DATE()) 
-                     AND YEAR(fecha_compra) = YEAR(CURRENT_DATE()) 
-                    THEN total ELSE 0 END), 0) AS gasto_mes_actual,
-                COUNT(CASE 
-                    WHEN MONTH(fecha_compra) = MONTH(CURRENT_DATE()) 
-                     AND YEAR(fecha_compra) = YEAR(CURRENT_DATE()) 
-                    THEN 1 END) AS compras_mes_actual
-            FROM compras
-        """)
-        metricas = cursor.fetchone() or {
-            "gasto_total": Decimal("0.00"),
-            "total_compras": 0,
-            "gasto_mes_actual": Decimal("0.00"),
-            "compras_mes_actual": 0
-        }
-        
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+
+            # Métricas globales y del mes actual en una sola consulta agregada
+            cursor.execute("""
+                SELECT 
+                    COALESCE(SUM(total), 0) AS gasto_total,
+                    COUNT(id_compra) AS total_compras,
+                    COALESCE(SUM(CASE 
+                        WHEN MONTH(fecha_compra) = MONTH(CURRENT_DATE()) 
+                         AND YEAR(fecha_compra) = YEAR(CURRENT_DATE()) 
+                        THEN total ELSE 0 END), 0) AS gasto_mes_actual,
+                    COUNT(CASE 
+                        WHEN MONTH(fecha_compra) = MONTH(CURRENT_DATE()) 
+                         AND YEAR(fecha_compra) = YEAR(CURRENT_DATE()) 
+                        THEN 1 END) AS compras_mes_actual
+                FROM compras
+            """)
+            metricas = cursor.fetchone() or {
+                "gasto_total": Decimal("0.00"),
+                "total_compras": 0,
+                "gasto_mes_actual": Decimal("0.00"),
+                "compras_mes_actual": 0
+            }
+
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return metricas
 
 
@@ -283,22 +295,26 @@ class CompraDetalle:
             list[dict]: Lista de líneas de detalle con datos de variante, producto y categoría.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT cd.id_detalle_compra, cd.id_compra, cd.id_variante,
-                   cd.cantidad, cd.precio_unitario, cd.subtotal,
-                   v.presentacion, v.sku, v.stock AS stock_actual, v.precio AS precio_venta,
-                   p.id_producto, p.nombre_producto, p.marca, p.imagen_url,
-                   c.nombre_categoria
-            FROM compra_detalle cd
-            JOIN variantes_producto v ON cd.id_variante = v.id_variante
-            JOIN productos p ON v.id_producto = p.id_producto
-            LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
-            LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
-            WHERE cd.id_compra = %s
-            ORDER BY cd.id_detalle_compra ASC
-        """, (id_compra,))
-        detalles = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT cd.id_detalle_compra, cd.id_compra, cd.id_variante,
+                       cd.cantidad, cd.precio_unitario, cd.subtotal,
+                       v.presentacion, v.sku, v.stock AS stock_actual, v.precio AS precio_venta,
+                       p.id_producto, p.nombre_producto, p.marca, p.imagen_url,
+                       c.nombre_categoria
+                FROM compra_detalle cd
+                JOIN variantes_producto v ON cd.id_variante = v.id_variante
+                JOIN productos p ON v.id_producto = p.id_producto
+                LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
+                LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
+                WHERE cd.id_compra = %s
+                ORDER BY cd.id_detalle_compra ASC
+            """, (id_compra,))
+            detalles = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return detalles

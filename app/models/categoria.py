@@ -23,12 +23,16 @@ class Categoria:
             list[dict]: Lista de diccionarios con todas las columnas de `categorias`.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Consultar todas las categorías ordenadas ascendentemente
-        cursor.execute("SELECT * FROM categorias ORDER BY nombre_categoria ASC")
-        categorias = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Consultar todas las categorías ordenadas ascendentemente
+            cursor.execute("SELECT * FROM categorias ORDER BY nombre_categoria ASC")
+            categorias = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return categorias
 
     @staticmethod
@@ -40,19 +44,23 @@ class Categoria:
             list[dict]: Lista de categorías con el campo adicional `total_productos`.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # LEFT JOIN con la tabla pivote para incluir categorías sin productos (conteo 0)
-        cursor.execute("""
-            SELECT c.id_categoria, c.nombre_categoria, c.descripcion, c.imagen_url,
-                   COUNT(DISTINCT pc.id_producto) AS total_productos
-            FROM categorias c
-            LEFT JOIN productos_categorias pc ON c.id_categoria = pc.id_categoria
-            GROUP BY c.id_categoria, c.nombre_categoria, c.descripcion, c.imagen_url
-            ORDER BY c.nombre_categoria ASC
-        """)
-        categorias = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # LEFT JOIN con la tabla pivote para incluir categorías sin productos (conteo 0)
+            cursor.execute("""
+                SELECT c.id_categoria, c.nombre_categoria, c.descripcion, c.imagen_url,
+                       COUNT(DISTINCT pc.id_producto) AS total_productos
+                FROM categorias c
+                LEFT JOIN productos_categorias pc ON c.id_categoria = pc.id_categoria
+                GROUP BY c.id_categoria, c.nombre_categoria, c.descripcion, c.imagen_url
+                ORDER BY c.nombre_categoria ASC
+            """)
+            categorias = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return categorias
 
     @staticmethod
@@ -67,11 +75,15 @@ class Categoria:
             dict | None: Diccionario con los datos de la categoría o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM categorias WHERE id_categoria = %s", (id_categoria,))
-        categoria = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT * FROM categorias WHERE id_categoria = %s", (id_categoria,))
+            categoria = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return categoria
 
     @staticmethod
@@ -89,16 +101,20 @@ class Categoria:
             int: ID autogenerado de la categoría recién creada.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        # Insertar registro de categoría con parámetros seguros (evita inyección SQL)
-        cursor.execute(
-            "INSERT INTO categorias (nombre_categoria, descripcion, imagen_url, imagen_public_id) VALUES (%s, %s, %s, %s)",
-            (nombre_categoria, descripcion, imagen_url, imagen_public_id)
-        )
-        conn.commit()
-        nuevo_id = cursor.lastrowid
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            # Insertar registro de categoría con parámetros seguros (evita inyección SQL)
+            cursor.execute(
+                "INSERT INTO categorias (nombre_categoria, descripcion, imagen_url, imagen_public_id) VALUES (%s, %s, %s, %s)",
+                (nombre_categoria, descripcion, imagen_url, imagen_public_id)
+            )
+            conn.commit()
+            nuevo_id = cursor.lastrowid
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return nuevo_id
 
     @staticmethod
@@ -114,16 +130,20 @@ class Categoria:
             imagen_public_id (str, optional): Nuevo public_id de Cloudinary.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        # Actualizar todos los campos editables de la categoría
-        cursor.execute("""
-            UPDATE categorias
-            SET nombre_categoria = %s, descripcion = %s, imagen_url = %s, imagen_public_id = %s
-            WHERE id_categoria = %s
-        """, (nombre_categoria, descripcion, imagen_url, imagen_public_id, id_categoria))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            # Actualizar todos los campos editables de la categoría
+            cursor.execute("""
+                UPDATE categorias
+                SET nombre_categoria = %s, descripcion = %s, imagen_url = %s, imagen_public_id = %s
+                WHERE id_categoria = %s
+            """, (nombre_categoria, descripcion, imagen_url, imagen_public_id, id_categoria))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def eliminar(id_categoria):

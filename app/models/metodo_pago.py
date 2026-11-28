@@ -64,28 +64,32 @@ class MetodoPago:
             int: ID autogenerado del método de pago creado.
         """
         conn = get_connection()
-        cursor = conn.cursor()
+        cursor = None
+        try:
+            cursor = conn.cursor()
 
-        # Sanitizar detalle si el tipo corresponde a una tarjeta bancaria
-        if detalle and tipo.lower() in ['tarjeta de crédito', 'tarjeta de debito', 'tarjeta']:
-            detalle = MetodoPago.sanitizar_detalle_tarjeta(detalle)
+            # Sanitizar detalle si el tipo corresponde a una tarjeta bancaria
+            if detalle and tipo.lower() in ['tarjeta de crédito', 'tarjeta de debito', 'tarjeta']:
+                detalle = MetodoPago.sanitizar_detalle_tarjeta(detalle)
 
-        # Si se marca como predeterminado, desmarcar los demás métodos del usuario
-        if es_predeterminado:
-            cursor.execute(
-                "UPDATE metodos_pago SET es_predeterminado = 0 WHERE id_usuario = %s",
-                (id_usuario,)
-            )
+            # Si se marca como predeterminado, desmarcar los demás métodos del usuario
+            if es_predeterminado:
+                cursor.execute(
+                    "UPDATE metodos_pago SET es_predeterminado = 0 WHERE id_usuario = %s",
+                    (id_usuario,)
+                )
 
-        # Insertar el nuevo método de pago en la base de datos
-        cursor.execute("""
-            INSERT INTO metodos_pago (id_usuario, tipo, detalle, es_predeterminado)
-            VALUES (%s, %s, %s, %s)
-        """, (id_usuario, tipo, detalle, 1 if es_predeterminado else 0))
-        conn.commit()
-        id_metodo = cursor.lastrowid
-        cursor.close()
-        conn.close()
+            # Insertar el nuevo método de pago en la base de datos
+            cursor.execute("""
+                INSERT INTO metodos_pago (id_usuario, tipo, detalle, es_predeterminado)
+                VALUES (%s, %s, %s, %s)
+            """, (id_usuario, tipo, detalle, 1 if es_predeterminado else 0))
+            conn.commit()
+            id_metodo = cursor.lastrowid
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return id_metodo
 
     @staticmethod
@@ -100,15 +104,19 @@ class MetodoPago:
             list[dict]: Lista de diccionarios con los métodos de pago del usuario.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT * FROM metodos_pago
-            WHERE id_usuario = %s
-            ORDER BY es_predeterminado DESC, id_metodo_pago DESC
-        """, (id_usuario,))
-        metodos = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT * FROM metodos_pago
+                WHERE id_usuario = %s
+                ORDER BY es_predeterminado DESC, id_metodo_pago DESC
+            """, (id_usuario,))
+            metodos = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return metodos
 
     @staticmethod
@@ -123,11 +131,15 @@ class MetodoPago:
             dict | None: Diccionario con los datos del método o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM metodos_pago WHERE id_metodo_pago = %s", (id_metodo_pago,))
-        metodo = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT * FROM metodos_pago WHERE id_metodo_pago = %s", (id_metodo_pago,))
+            metodo = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return metodo
 
     @staticmethod
@@ -143,16 +155,20 @@ class MetodoPago:
             bool: True si se eliminó el registro, False en caso contrario.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        # Filtrar también por id_usuario para evitar borrados no autorizados
-        cursor.execute(
-            "DELETE FROM metodos_pago WHERE id_metodo_pago = %s AND id_usuario = %s",
-            (id_metodo_pago, id_usuario)
-        )
-        conn.commit()
-        eliminado = cursor.rowcount > 0
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            # Filtrar también por id_usuario para evitar borrados no autorizados
+            cursor.execute(
+                "DELETE FROM metodos_pago WHERE id_metodo_pago = %s AND id_usuario = %s",
+                (id_metodo_pago, id_usuario)
+            )
+            conn.commit()
+            eliminado = cursor.rowcount > 0
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return eliminado
 
     @staticmethod

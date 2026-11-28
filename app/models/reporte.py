@@ -67,24 +67,28 @@ class Reporte:
         """
         inicio, fin = _limites(desde, hasta)
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Se aceptan pedidos sin registro en `pagos` (ej. pago contraentrega) o con pago 'completado'
-        cursor.execute("""
-            SELECT COALESCE(SUM(pe.total), 0) AS total_vendido,
-                   COUNT(pe.id_pedido) AS num_pedidos,
-                   COALESCE(AVG(pe.total), 0) AS ticket_promedio
-            FROM pedidos pe
-            JOIN estados_pedido es ON pe.id_estado = es.id_estado
-            WHERE es.nombre_estado <> %s
-              AND pe.fecha_pedido >= %s AND pe.fecha_pedido < %s
-              AND (
-                NOT EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido)
-                OR EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido AND pg.estado = 'completado')
-              )
-        """, (ESTADO_CANCELADO, inicio, fin))
-        fila = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Se aceptan pedidos sin registro en `pagos` (ej. pago contraentrega) o con pago 'completado'
+            cursor.execute("""
+                SELECT COALESCE(SUM(pe.total), 0) AS total_vendido,
+                       COUNT(pe.id_pedido) AS num_pedidos,
+                       COALESCE(AVG(pe.total), 0) AS ticket_promedio
+                FROM pedidos pe
+                JOIN estados_pedido es ON pe.id_estado = es.id_estado
+                WHERE es.nombre_estado <> %s
+                  AND pe.fecha_pedido >= %s AND pe.fecha_pedido < %s
+                  AND (
+                    NOT EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido)
+                    OR EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido AND pg.estado = 'completado')
+                  )
+            """, (ESTADO_CANCELADO, inicio, fin))
+            fila = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
         return {
             "total_vendido": _a_float(fila["total_vendido"]),
@@ -117,26 +121,30 @@ class Reporte:
         inicio, fin = _limites(desde, hasta)
 
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Agrupar ventas válidas usando DATE_FORMAT con el patrón seleccionado
-        cursor.execute(f"""
-            SELECT DATE_FORMAT(pe.fecha_pedido, '{formato}') AS periodo,
-                   COALESCE(SUM(pe.total), 0) AS total,
-                   COUNT(pe.id_pedido) AS pedidos
-            FROM pedidos pe
-            JOIN estados_pedido es ON pe.id_estado = es.id_estado
-            WHERE es.nombre_estado <> %s
-              AND pe.fecha_pedido >= %s AND pe.fecha_pedido < %s
-              AND (
-                NOT EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido)
-                OR EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido AND pg.estado = 'completado')
-              )
-            GROUP BY DATE_FORMAT(pe.fecha_pedido, '{formato}')
-            ORDER BY periodo ASC
-        """, (ESTADO_CANCELADO, inicio, fin))
-        filas = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Agrupar ventas válidas usando DATE_FORMAT con el patrón seleccionado
+            cursor.execute(f"""
+                SELECT DATE_FORMAT(pe.fecha_pedido, '{formato}') AS periodo,
+                       COALESCE(SUM(pe.total), 0) AS total,
+                       COUNT(pe.id_pedido) AS pedidos
+                FROM pedidos pe
+                JOIN estados_pedido es ON pe.id_estado = es.id_estado
+                WHERE es.nombre_estado <> %s
+                  AND pe.fecha_pedido >= %s AND pe.fecha_pedido < %s
+                  AND (
+                    NOT EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido)
+                    OR EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido AND pg.estado = 'completado')
+                  )
+                GROUP BY DATE_FORMAT(pe.fecha_pedido, '{formato}')
+                ORDER BY periodo ASC
+            """, (ESTADO_CANCELADO, inicio, fin))
+            filas = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
         # Indexar resultados por etiqueta de periodo para acceso O(1) al rellenar huecos
         por_periodo = {
@@ -172,29 +180,33 @@ class Reporte:
         """
         inicio, fin = _limites(desde, hasta)
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT p.nombre_producto AS producto,
-                   SUM(pd.cantidad) AS unidades,
-                   SUM(pd.cantidad * pd.precio_unitario) AS ingresos
-            FROM pedido_detalle pd
-            JOIN pedidos pe ON pd.id_pedido = pe.id_pedido
-            JOIN estados_pedido es ON pe.id_estado = es.id_estado
-            JOIN variantes_producto v ON pd.id_variante = v.id_variante
-            JOIN productos p ON v.id_producto = p.id_producto
-            WHERE es.nombre_estado <> %s
-              AND pe.fecha_pedido >= %s AND pe.fecha_pedido < %s
-              AND (
-                NOT EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido)
-                OR EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido AND pg.estado = 'completado')
-              )
-            GROUP BY p.id_producto, p.nombre_producto
-            ORDER BY unidades DESC, ingresos DESC, producto ASC
-            LIMIT %s
-        """, (ESTADO_CANCELADO, inicio, fin, int(limite)))
-        filas = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT p.nombre_producto AS producto,
+                       SUM(pd.cantidad) AS unidades,
+                       SUM(pd.cantidad * pd.precio_unitario) AS ingresos
+                FROM pedido_detalle pd
+                JOIN pedidos pe ON pd.id_pedido = pe.id_pedido
+                JOIN estados_pedido es ON pe.id_estado = es.id_estado
+                JOIN variantes_producto v ON pd.id_variante = v.id_variante
+                JOIN productos p ON v.id_producto = p.id_producto
+                WHERE es.nombre_estado <> %s
+                  AND pe.fecha_pedido >= %s AND pe.fecha_pedido < %s
+                  AND (
+                    NOT EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido)
+                    OR EXISTS (SELECT 1 FROM pagos pg WHERE pg.id_pedido = pe.id_pedido AND pg.estado = 'completado')
+                  )
+                GROUP BY p.id_producto, p.nombre_producto
+                ORDER BY unidades DESC, ingresos DESC, producto ASC
+                LIMIT %s
+            """, (ESTADO_CANCELADO, inicio, fin, int(limite)))
+            filas = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
         # Formatear valores numéricos para consumo directo en vistas y exportaciones
         return [
@@ -212,19 +224,23 @@ class Reporte:
             list[dict]: Lista de variantes en riesgo con columna calculada `faltante`.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT p.nombre_producto AS producto, v.presentacion, v.sku,
-                   v.stock, v.stock_minimo,
-                   (v.stock_minimo - v.stock) AS faltante
-            FROM variantes_producto v
-            JOIN productos p ON v.id_producto = p.id_producto
-            WHERE p.activo = TRUE AND v.stock <= v.stock_minimo
-            ORDER BY v.stock ASC, p.nombre_producto ASC, v.presentacion ASC
-        """)
-        filas = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT p.nombre_producto AS producto, v.presentacion, v.sku,
+                       v.stock, v.stock_minimo,
+                       (v.stock_minimo - v.stock) AS faltante
+                FROM variantes_producto v
+                JOIN productos p ON v.id_producto = p.id_producto
+                WHERE p.activo = TRUE AND v.stock <= v.stock_minimo
+                ORDER BY v.stock ASC, p.nombre_producto ASC, v.presentacion ASC
+            """)
+            filas = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return filas
 
     @staticmethod
@@ -237,16 +253,20 @@ class Reporte:
             float: Valor monetario total del inventario redondeado a 2 decimales.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT COALESCE(SUM(v.stock * v.precio), 0) AS valor
-            FROM variantes_producto v
-            JOIN productos p ON v.id_producto = p.id_producto
-            WHERE p.activo = TRUE
-        """)
-        fila = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT COALESCE(SUM(v.stock * v.precio), 0) AS valor
+                FROM variantes_producto v
+                JOIN productos p ON v.id_producto = p.id_producto
+                WHERE p.activo = TRUE
+            """)
+            fila = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return _a_float(fila["valor"])
 
     @staticmethod
@@ -267,15 +287,19 @@ class Reporte:
         ventas = Reporte.resumen_ventas(desde, hasta)["total_vendido"]
 
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT COALESCE(SUM(total), 0) AS total, COUNT(id_compra) AS num_compras
-            FROM compras
-            WHERE fecha_compra >= %s AND fecha_compra < %s
-        """, (inicio, fin))
-        fila = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT COALESCE(SUM(total), 0) AS total, COUNT(id_compra) AS num_compras
+                FROM compras
+                WHERE fecha_compra >= %s AND fecha_compra < %s
+            """, (inicio, fin))
+            fila = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
         compras = _a_float(fila["total"])
         return {

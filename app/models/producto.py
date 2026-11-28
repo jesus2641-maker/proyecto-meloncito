@@ -124,27 +124,31 @@ class Producto:
             list[dict]: Lista de productos ordenados del más reciente al más antiguo.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT p.id_producto, p.nombre_producto, p.descripcion, p.marca,
-                   p.imagen_url, p.activo, p.fecha_creacion,
-                   GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
-                   GROUP_CONCAT(DISTINCT c.id_categoria) AS categoria_ids,
-                   COUNT(v.id_variante) AS total_variantes,
-                   COALESCE(SUM(v.stock), 0) AS stock_total,
-                   MIN(v.precio) AS precio_minimo,
-                   MAX(v.precio) AS precio_maximo
-            FROM productos p
-            LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
-            LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
-            LEFT JOIN variantes_producto v ON v.id_producto = p.id_producto
-            GROUP BY p.id_producto, p.nombre_producto, p.descripcion, p.marca,
-                     p.imagen_url, p.activo, p.fecha_creacion
-            ORDER BY p.id_producto DESC
-        """)
-        filas = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT p.id_producto, p.nombre_producto, p.descripcion, p.marca,
+                       p.imagen_url, p.activo, p.fecha_creacion,
+                       GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
+                       GROUP_CONCAT(DISTINCT c.id_categoria) AS categoria_ids,
+                       COUNT(v.id_variante) AS total_variantes,
+                       COALESCE(SUM(v.stock), 0) AS stock_total,
+                       MIN(v.precio) AS precio_minimo,
+                       MAX(v.precio) AS precio_maximo
+                FROM productos p
+                LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
+                LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
+                LEFT JOIN variantes_producto v ON v.id_producto = p.id_producto
+                GROUP BY p.id_producto, p.nombre_producto, p.descripcion, p.marca,
+                         p.imagen_url, p.activo, p.fecha_creacion
+                ORDER BY p.id_producto DESC
+            """)
+            filas = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return filas
 
     @staticmethod
@@ -159,19 +163,23 @@ class Producto:
             dict | None: Diccionario con los datos del producto o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT p.*, GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
-                   GROUP_CONCAT(DISTINCT c.id_categoria) AS categoria_ids
-            FROM productos p
-            LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
-            LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
-            WHERE p.id_producto = %s
-            GROUP BY p.id_producto
-        """, (id_producto,))
-        producto = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT p.*, GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
+                       GROUP_CONCAT(DISTINCT c.id_categoria) AS categoria_ids
+                FROM productos p
+                LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
+                LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
+                WHERE p.id_producto = %s
+                GROUP BY p.id_producto
+            """, (id_producto,))
+            producto = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return producto
 
     @staticmethod
@@ -186,17 +194,21 @@ class Producto:
             list[dict]: Lista de categorías ordenadas alfabéticamente.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT c.id_categoria, c.nombre_categoria, c.descripcion, c.imagen_url
-            FROM categorias c
-            JOIN productos_categorias pc ON c.id_categoria = pc.id_categoria
-            WHERE pc.id_producto = %s
-            ORDER BY c.nombre_categoria
-        """, (id_producto,))
-        categorias = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT c.id_categoria, c.nombre_categoria, c.descripcion, c.imagen_url
+                FROM categorias c
+                JOIN productos_categorias pc ON c.id_categoria = pc.id_categoria
+                WHERE pc.id_producto = %s
+                ORDER BY c.nombre_categoria
+            """, (id_producto,))
+            categorias = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return categorias
 
     @staticmethod
@@ -233,14 +245,18 @@ class Producto:
             id_categoria (int): ID de la categoría a desvincular.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            "DELETE FROM productos_categorias WHERE id_producto = %s AND id_categoria = %s",
-            (id_producto, id_categoria)
-        )
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "DELETE FROM productos_categorias WHERE id_producto = %s AND id_categoria = %s",
+                (id_producto, id_categoria)
+            )
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def actualizar_categorias(id_producto, lista_categorias):
@@ -285,25 +301,29 @@ class Producto:
             list[dict]: Lista de productos relacionados con su precio mínimo.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT p.id_producto, p.nombre_producto, p.descripcion, p.marca, p.imagen_url,
-                   GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
-                   MIN(v.precio) AS precio_minimo
-            FROM productos p
-            LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
-            LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
-            LEFT JOIN variantes_producto v ON p.id_producto = v.id_producto
-            WHERE p.id_producto != %s
-              AND pc.id_categoria = %s
-              AND p.activo = TRUE
-            GROUP BY p.id_producto, p.nombre_producto, p.descripcion, p.marca, p.imagen_url
-            ORDER BY RAND()
-            LIMIT %s
-        """, (id_producto, id_categoria, limite))
-        productos = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT p.id_producto, p.nombre_producto, p.descripcion, p.marca, p.imagen_url,
+                       GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
+                       MIN(v.precio) AS precio_minimo
+                FROM productos p
+                LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
+                LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
+                LEFT JOIN variantes_producto v ON p.id_producto = v.id_producto
+                WHERE p.id_producto != %s
+                  AND pc.id_categoria = %s
+                  AND p.activo = TRUE
+                GROUP BY p.id_producto, p.nombre_producto, p.descripcion, p.marca, p.imagen_url
+                ORDER BY RAND()
+                LIMIT %s
+            """, (id_producto, id_categoria, limite))
+            productos = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return productos
 
     @staticmethod
@@ -411,11 +431,15 @@ class Producto:
             id_producto (int): ID del producto a conmutar.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("UPDATE productos SET activo = NOT activo WHERE id_producto = %s", (id_producto,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE productos SET activo = NOT activo WHERE id_producto = %s", (id_producto,))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def eliminar(id_producto):
@@ -488,14 +512,18 @@ class VarianteProducto:
             list[dict]: Lista de variantes asociadas.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute(
-            "SELECT * FROM variantes_producto WHERE id_producto = %s ORDER BY id_variante ASC",
-            (id_producto,)
-        )
-        variantes = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute(
+                "SELECT * FROM variantes_producto WHERE id_producto = %s ORDER BY id_variante ASC",
+                (id_producto,)
+            )
+            variantes = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return variantes
 
     @staticmethod
@@ -510,11 +538,15 @@ class VarianteProducto:
             dict | None: Diccionario con los datos de la variante o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM variantes_producto WHERE id_variante = %s", (id_variante,))
-        variante = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT * FROM variantes_producto WHERE id_variante = %s", (id_variante,))
+            variante = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return variante
 
     @staticmethod
@@ -597,16 +629,20 @@ class VarianteProducto:
         precio = VarianteProducto._validar_precio(precio)
         
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """INSERT INTO variantes_producto (id_producto, presentacion, precio, stock, sku, stock_minimo)
-               VALUES (%s, %s, %s, %s, %s, %s)""",
-            (id_producto, presentacion, precio, stock, sku, stock_minimo)
-        )
-        conn.commit()
-        nuevo_id = cursor.lastrowid
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """INSERT INTO variantes_producto (id_producto, presentacion, precio, stock, sku, stock_minimo)
+                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                (id_producto, presentacion, precio, stock, sku, stock_minimo)
+            )
+            conn.commit()
+            nuevo_id = cursor.lastrowid
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return nuevo_id
 
     @staticmethod
@@ -627,15 +663,19 @@ class VarianteProducto:
         precio = VarianteProducto._validar_precio(precio)
 
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("""
-            UPDATE variantes_producto
-            SET presentacion = %s, precio = %s, stock = %s, sku = %s, stock_minimo = %s
-            WHERE id_variante = %s
-        """, (presentacion, precio, stock, sku, stock_minimo, id_variante))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                UPDATE variantes_producto
+                SET presentacion = %s, precio = %s, stock = %s, sku = %s, stock_minimo = %s
+                WHERE id_variante = %s
+            """, (presentacion, precio, stock, sku, stock_minimo, id_variante))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def actualizar_stock(id_variante, nueva_cantidad):
@@ -650,14 +690,18 @@ class VarianteProducto:
             nueva_cantidad, "El stock no puede ser negativo"
         )
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            "UPDATE variantes_producto SET stock = %s WHERE id_variante = %s",
-            (nueva_cantidad, id_variante)
-        )
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE variantes_producto SET stock = %s WHERE id_variante = %s",
+                (nueva_cantidad, id_variante)
+            )
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def descontar_stock(id_variante, cantidad):
@@ -673,15 +717,19 @@ class VarianteProducto:
             bool: True si se descontó el stock, False si no había suficiente stock.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            "UPDATE variantes_producto SET stock = stock - %s WHERE id_variante = %s AND stock >= %s",
-            (cantidad, id_variante, cantidad)
-        )
-        conn.commit()
-        affected_rows = cursor.rowcount
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE variantes_producto SET stock = stock - %s WHERE id_variante = %s AND stock >= %s",
+                (cantidad, id_variante, cantidad)
+            )
+            conn.commit()
+            affected_rows = cursor.rowcount
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return affected_rows > 0
 
     @staticmethod
@@ -693,11 +741,15 @@ class VarianteProducto:
             id_variante (int): ID de la variante a eliminar.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM variantes_producto WHERE id_variante = %s", (id_variante,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM variantes_producto WHERE id_variante = %s", (id_variante,))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def obtener_inventario(filtro_bajo=None, busqueda=None, id_categoria=None, estado_stock=None, ordenar_por=None):
@@ -717,73 +769,77 @@ class VarianteProducto:
             list[dict]: Lista de variantes con información de stock y columna `estado_stock`.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
 
-        # Calcular estado_stock en SQL mediante CASE para clasificar agotado/bajo/normal
-        query = """
-            SELECT v.id_variante, v.id_producto, v.presentacion, v.precio, v.stock, v.stock_minimo, v.sku,
-                   p.nombre_producto, p.marca, GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias, p.fecha_creacion,
-                   CASE
-                       WHEN v.stock = 0 THEN 'agotado'
-                       WHEN v.stock <= v.stock_minimo THEN 'bajo'
-                       ELSE 'normal'
-                   END AS estado_stock
-            FROM variantes_producto v
-            JOIN productos p ON v.id_producto = p.id_producto
-            LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
-            LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
-            WHERE p.activo = TRUE
-        """
-        params = []
+            # Calcular estado_stock en SQL mediante CASE para clasificar agotado/bajo/normal
+            query = """
+                SELECT v.id_variante, v.id_producto, v.presentacion, v.precio, v.stock, v.stock_minimo, v.sku,
+                       p.nombre_producto, p.marca, GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias, p.fecha_creacion,
+                       CASE
+                           WHEN v.stock = 0 THEN 'agotado'
+                           WHEN v.stock <= v.stock_minimo THEN 'bajo'
+                           ELSE 'normal'
+                       END AS estado_stock
+                FROM variantes_producto v
+                JOIN productos p ON v.id_producto = p.id_producto
+                LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
+                LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
+                WHERE p.activo = TRUE
+            """
+            params = []
 
-        if filtro_bajo:
-            query += " AND v.stock <= v.stock_minimo"
+            if filtro_bajo:
+                query += " AND v.stock <= v.stock_minimo"
 
-        if busqueda:
-            # Cada palabra debe coincidir en al menos uno de los campos buscados
-            palabras = busqueda.split()
-            for palabra in palabras:
-                query += " AND (p.nombre_producto LIKE %s OR p.marca LIKE %s OR v.presentacion LIKE %s OR v.sku LIKE %s)"
-                busqueda_param = f"%{palabra}%"
-                params.extend([busqueda_param, busqueda_param, busqueda_param, busqueda_param])
+            if busqueda:
+                # Cada palabra debe coincidir en al menos uno de los campos buscados
+                palabras = busqueda.split()
+                for palabra in palabras:
+                    query += " AND (p.nombre_producto LIKE %s OR p.marca LIKE %s OR v.presentacion LIKE %s OR v.sku LIKE %s)"
+                    busqueda_param = f"%{palabra}%"
+                    params.extend([busqueda_param, busqueda_param, busqueda_param, busqueda_param])
 
-        if id_categoria:
-            query += " AND c.id_categoria = %s"
-            params.append(id_categoria)
+            if id_categoria:
+                query += " AND c.id_categoria = %s"
+                params.append(id_categoria)
 
-        if estado_stock:
-            if estado_stock == 'agotado':
-                query += " AND v.stock = 0"
-            elif estado_stock == 'bajo':
-                query += " AND v.stock > 0 AND v.stock <= v.stock_minimo"
-            elif estado_stock == 'normal':
-                query += " AND v.stock > v.stock_minimo"
+            if estado_stock:
+                if estado_stock == 'agotado':
+                    query += " AND v.stock = 0"
+                elif estado_stock == 'bajo':
+                    query += " AND v.stock > 0 AND v.stock <= v.stock_minimo"
+                elif estado_stock == 'normal':
+                    query += " AND v.stock > v.stock_minimo"
 
-        query += """
-            GROUP BY v.id_variante, v.id_producto, v.presentacion, v.precio, v.stock, v.stock_minimo, v.sku,
-                     p.nombre_producto, p.marca, p.fecha_creacion
-        """
+            query += """
+                GROUP BY v.id_variante, v.id_producto, v.presentacion, v.precio, v.stock, v.stock_minimo, v.sku,
+                         p.nombre_producto, p.marca, p.fecha_creacion
+            """
 
-        # Aplicar ordenamiento seguro mediante mapeo explícito (sin interpolar entrada del usuario)
-        if ordenar_por == 'nombre_asc':
-            query += " ORDER BY p.nombre_producto ASC"
-        elif ordenar_por == 'nombre_desc':
-            query += " ORDER BY p.nombre_producto DESC"
-        elif ordenar_por == 'reciente':
-            query += " ORDER BY p.fecha_creacion DESC"
-        elif ordenar_por == 'antiguo':
-            query += " ORDER BY p.fecha_creacion ASC"
-        elif ordenar_por == 'stock_asc':
-            query += " ORDER BY v.stock ASC"
-        elif ordenar_por == 'stock_desc':
-            query += " ORDER BY v.stock DESC"
-        else:
-            query += " ORDER BY v.stock ASC, p.nombre_producto ASC"
+            # Aplicar ordenamiento seguro mediante mapeo explícito (sin interpolar entrada del usuario)
+            if ordenar_por == 'nombre_asc':
+                query += " ORDER BY p.nombre_producto ASC"
+            elif ordenar_por == 'nombre_desc':
+                query += " ORDER BY p.nombre_producto DESC"
+            elif ordenar_por == 'reciente':
+                query += " ORDER BY p.fecha_creacion DESC"
+            elif ordenar_por == 'antiguo':
+                query += " ORDER BY p.fecha_creacion ASC"
+            elif ordenar_por == 'stock_asc':
+                query += " ORDER BY v.stock ASC"
+            elif ordenar_por == 'stock_desc':
+                query += " ORDER BY v.stock DESC"
+            else:
+                query += " ORDER BY v.stock ASC, p.nombre_producto ASC"
 
-        cursor.execute(query, params)
-        inventario = cursor.fetchall()
-        cursor.close()
-        conn.close()
+            cursor.execute(query, params)
+            inventario = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return inventario
 
     @staticmethod

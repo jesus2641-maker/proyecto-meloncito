@@ -104,12 +104,16 @@ class Usuario:
             dict | None: Diccionario con todas las columnas del usuario o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Consulta la tabla `usuarios` por email y devuelve la fila completa del usuario (o None)
-        cursor.execute("SELECT * FROM usuarios WHERE email = %s", (email,))
-        usuario = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Consulta la tabla `usuarios` por email y devuelve la fila completa del usuario (o None)
+            cursor.execute("SELECT * FROM usuarios WHERE email = %s", (email,))
+            usuario = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return usuario
 
     @staticmethod
@@ -124,17 +128,21 @@ class Usuario:
             dict | None: Diccionario con los datos del usuario y `nombre_rol`, o None.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Consulta `usuarios` junto con `roles` para devolver los datos del usuario y su `nombre_rol`
-        cursor.execute("""
-            SELECT u.*, r.nombre_rol
-            FROM usuarios u
-            JOIN roles r ON u.id_rol = r.id_rol
-            WHERE u.id_usuario = %s
-        """, (id_usuario,))
-        usuario = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Consulta `usuarios` junto con `roles` para devolver los datos del usuario y su `nombre_rol`
+            cursor.execute("""
+                SELECT u.*, r.nombre_rol
+                FROM usuarios u
+                JOIN roles r ON u.id_rol = r.id_rol
+                WHERE u.id_usuario = %s
+            """, (id_usuario,))
+            usuario = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return usuario
 
     @staticmethod
@@ -147,20 +155,24 @@ class Usuario:
             list[dict]: Lista de usuarios ordenados del más reciente al más antiguo.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Subconsulta correlacionada para contar pedidos por usuario sin alterar el agrupamiento
-        cursor.execute("""
-            SELECT u.id_usuario, u.nombre, u.apellido, u.email, u.telefono,
-                   u.id_rol, u.activo, u.fecha_registro,
-                   r.nombre_rol,
-                   (SELECT COUNT(*) FROM pedidos p WHERE p.id_usuario = u.id_usuario) AS total_pedidos
-            FROM usuarios u
-            JOIN roles r ON u.id_rol = r.id_rol
-            ORDER BY u.id_usuario DESC
-        """)
-        usuarios = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Subconsulta correlacionada para contar pedidos por usuario sin alterar el agrupamiento
+            cursor.execute("""
+                SELECT u.id_usuario, u.nombre, u.apellido, u.email, u.telefono,
+                       u.id_rol, u.activo, u.fecha_registro,
+                       r.nombre_rol,
+                       (SELECT COUNT(*) FROM pedidos p WHERE p.id_usuario = u.id_usuario) AS total_pedidos
+                FROM usuarios u
+                JOIN roles r ON u.id_rol = r.id_rol
+                ORDER BY u.id_usuario DESC
+            """)
+            usuarios = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return usuarios
 
     @staticmethod
@@ -173,11 +185,15 @@ class Usuario:
             id_rol (int): Nuevo ID de rol a asignar.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("UPDATE usuarios SET id_rol = %s WHERE id_usuario = %s", (id_rol, id_usuario))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE usuarios SET id_rol = %s WHERE id_usuario = %s", (id_rol, id_usuario))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def toggle_activo(id_usuario):
@@ -188,11 +204,15 @@ class Usuario:
             id_usuario (int): ID del usuario a conmutar.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("UPDATE usuarios SET activo = NOT activo WHERE id_usuario = %s", (id_usuario,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE usuarios SET activo = NOT activo WHERE id_usuario = %s", (id_usuario,))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def obtener_roles():
@@ -203,12 +223,16 @@ class Usuario:
             list[dict]: Lista de diccionarios con los roles del sistema.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Consulta la tabla `roles` y devuelve todos los roles del sistema (cliente, admin, trabajador)
-        cursor.execute("SELECT * FROM roles ORDER BY id_rol ASC")
-        roles = cursor.fetchall()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Consulta la tabla `roles` y devuelve todos los roles del sistema (cliente, admin, trabajador)
+            cursor.execute("SELECT * FROM roles ORDER BY id_rol ASC")
+            roles = cursor.fetchall()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return roles
 
     @staticmethod
@@ -229,27 +253,31 @@ class Usuario:
         """
         from werkzeug.security import generate_password_hash
         conn = get_connection()
-        cursor = conn.cursor()
+        cursor = None
+        try:
+            cursor = conn.cursor()
 
-        if contraseña:
-            # Generar hash de la nueva contraseña con werkzeug (nunca guardar texto plano)
-            password_hash = generate_password_hash(contraseña)
-            cursor.execute("""
-                UPDATE usuarios
-                SET nombre = %s, apellido = %s, telefono = %s, email = %s, password_hash = %s
-                WHERE id_usuario = %s
-            """, (nombre, apellido, telefono, email, password_hash, id_usuario))
-        else:
-            # Actualizar solo los datos de perfil conservando el password_hash actual
-            cursor.execute("""
-                UPDATE usuarios
-                SET nombre = %s, apellido = %s, telefono = %s, email = %s
-                WHERE id_usuario = %s
-            """, (nombre, apellido, telefono, email, id_usuario))
+            if contraseña:
+                # Generar hash de la nueva contraseña con werkzeug (nunca guardar texto plano)
+                password_hash = generate_password_hash(contraseña)
+                cursor.execute("""
+                    UPDATE usuarios
+                    SET nombre = %s, apellido = %s, telefono = %s, email = %s, password_hash = %s
+                    WHERE id_usuario = %s
+                """, (nombre, apellido, telefono, email, password_hash, id_usuario))
+            else:
+                # Actualizar solo los datos de perfil conservando el password_hash actual
+                cursor.execute("""
+                    UPDATE usuarios
+                    SET nombre = %s, apellido = %s, telefono = %s, email = %s
+                    WHERE id_usuario = %s
+                """, (nombre, apellido, telefono, email, id_usuario))
 
-        conn.commit()
-        cursor.close()
-        conn.close()
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def verificar_contraseña(contraseña_ingresada, password_hash):

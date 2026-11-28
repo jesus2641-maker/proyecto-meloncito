@@ -29,24 +29,28 @@ class Carrito:
         """
         # Abrir conexión y cursor en modo diccionario para acceder por nombre de columna
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Buscar si el usuario ya tiene un carrito registrado
-        cursor.execute("SELECT * FROM carritos WHERE id_usuario = %s", (id_usuario,))
-        carrito = cursor.fetchone()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Buscar si el usuario ya tiene un carrito registrado
+            cursor.execute("SELECT * FROM carritos WHERE id_usuario = %s", (id_usuario,))
+            carrito = cursor.fetchone()
 
-        if not carrito:
-            # Crear nuevo carrito si el usuario no tiene uno
-            cursor.execute("INSERT INTO carritos (id_usuario) VALUES (%s)", (id_usuario,))
-            # Confirmar la inserción en la base de datos
-            conn.commit()
-            # Recuperar el ID autogenerado por AUTO_INCREMENT
-            id_carrito = cursor.lastrowid
-            # Construir el diccionario de retorno con la misma estructura esperada
-            carrito = {"id_carrito": id_carrito, "id_usuario": id_usuario}
+            if not carrito:
+                # Crear nuevo carrito si el usuario no tiene uno
+                cursor.execute("INSERT INTO carritos (id_usuario) VALUES (%s)", (id_usuario,))
+                # Confirmar la inserción en la base de datos
+                conn.commit()
+                # Recuperar el ID autogenerado por AUTO_INCREMENT
+                id_carrito = cursor.lastrowid
+                # Construir el diccionario de retorno con la misma estructura esperada
+                carrito = {"id_carrito": id_carrito, "id_usuario": id_usuario}
 
-        # Liberar recursos de base de datos
-        cursor.close()
-        conn.close()
+            # Liberar recursos de base de datos
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return carrito
 
     @staticmethod
@@ -141,12 +145,16 @@ class Carrito:
             id_carrito (int): ID del carrito que se desea vaciar.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        # Borrar todos los registros hijos de `carrito_items` pertenecientes al carrito
-        cursor.execute("DELETE FROM carrito_items WHERE id_carrito = %s", (id_carrito,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            # Borrar todos los registros hijos de `carrito_items` pertenecientes al carrito
+            cursor.execute("DELETE FROM carrito_items WHERE id_carrito = %s", (id_carrito,))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
 
 class CarritoItem:
@@ -168,17 +176,21 @@ class CarritoItem:
             int: Cantidad total de unidades de esa variante en el carrito (0 si no existe).
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # COALESCE garantiza devolver 0 cuando no existen filas coincidentes
-        cursor.execute(
-            """SELECT COALESCE(SUM(cantidad), 0) AS total
-               FROM carrito_items
-               WHERE id_carrito = %s AND id_variante = %s""",
-            (id_carrito, id_variante),
-        )
-        fila = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # COALESCE garantiza devolver 0 cuando no existen filas coincidentes
+            cursor.execute(
+                """SELECT COALESCE(SUM(cantidad), 0) AS total
+                   FROM carrito_items
+                   WHERE id_carrito = %s AND id_variante = %s""",
+                (id_carrito, id_variante),
+            )
+            fila = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         # Convertir a entero de Python de forma segura
         return int(fila["total"]) if fila else 0
 
@@ -196,16 +208,20 @@ class CarritoItem:
             cantidad (int, optional): Número de unidades a sumar. Por defecto 1.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        # Insertar nueva fila o sumar cantidad si la combinación carrito-variante ya existe
-        cursor.execute("""
-            INSERT INTO carrito_items (id_carrito, id_variante, cantidad)
-            VALUES (%s, %s, %s)
-            ON DUPLICATE KEY UPDATE cantidad = cantidad + %s
-        """, (id_carrito, id_variante, cantidad, cantidad))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            # Insertar nueva fila o sumar cantidad si la combinación carrito-variante ya existe
+            cursor.execute("""
+                INSERT INTO carrito_items (id_carrito, id_variante, cantidad)
+                VALUES (%s, %s, %s)
+                ON DUPLICATE KEY UPDATE cantidad = cantidad + %s
+            """, (id_carrito, id_variante, cantidad, cantidad))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def eliminar(id_item, id_carrito=None):
@@ -218,16 +234,20 @@ class CarritoItem:
                 al carrito indicado como medida de seguridad/propiedad.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        if id_carrito is not None:
-            # Validar pertenencia al carrito del usuario al eliminar
-            cursor.execute("DELETE FROM carrito_items WHERE id_item = %s AND id_carrito = %s", (id_item, id_carrito))
-        else:
-            # Eliminación directa por identificador de ítem
-            cursor.execute("DELETE FROM carrito_items WHERE id_item = %s", (id_item,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            if id_carrito is not None:
+                # Validar pertenencia al carrito del usuario al eliminar
+                cursor.execute("DELETE FROM carrito_items WHERE id_item = %s AND id_carrito = %s", (id_item, id_carrito))
+            else:
+                # Eliminación directa por identificador de ítem
+                cursor.execute("DELETE FROM carrito_items WHERE id_item = %s", (id_item,))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def obtener_por_id(id_item):
@@ -242,35 +262,39 @@ class CarritoItem:
             dict | None: Diccionario con los datos del ítem o None si no existe.
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Unir con variantes, productos y ofertas vigentes para validar stock y precios
-        cursor.execute("""
-            SELECT ci.id_item, ci.id_carrito, ci.id_variante, ci.cantidad,
-                   v.presentacion, v.precio, v.stock,
-                   p.nombre_producto, p.activo, p.id_producto,
-                   o.id_oferta, o.precio_oferta, o.descuento_porcentaje
-            FROM carrito_items ci
-            JOIN variantes_producto v ON ci.id_variante = v.id_variante
-            JOIN productos p ON v.id_producto = p.id_producto
-            LEFT JOIN ofertas o ON (o.id_variante = v.id_variante OR (o.id_variante IS NULL AND o.id_producto = p.id_producto))
-                AND o.activa = TRUE
-                AND (o.fecha_inicio IS NULL OR o.fecha_inicio <= NOW())
-                AND (o.fecha_fin IS NULL OR o.fecha_fin > NOW())
-                AND o.id_oferta = (
-                    SELECT o2.id_oferta
-                    FROM ofertas o2
-                    WHERE (o2.id_variante = v.id_variante OR (o2.id_variante IS NULL AND o2.id_producto = p.id_producto))
-                        AND o2.activa = TRUE
-                        AND (o2.fecha_inicio IS NULL OR o2.fecha_inicio <= NOW())
-                        AND (o2.fecha_fin IS NULL OR o2.fecha_fin > NOW())
-                    ORDER BY (o2.id_variante IS NOT NULL) DESC, o2.fecha_creacion DESC, o2.id_oferta DESC
-                    LIMIT 1
-                )
-            WHERE ci.id_item = %s
-        """, (id_item,))
-        item = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Unir con variantes, productos y ofertas vigentes para validar stock y precios
+            cursor.execute("""
+                SELECT ci.id_item, ci.id_carrito, ci.id_variante, ci.cantidad,
+                       v.presentacion, v.precio, v.stock,
+                       p.nombre_producto, p.activo, p.id_producto,
+                       o.id_oferta, o.precio_oferta, o.descuento_porcentaje
+                FROM carrito_items ci
+                JOIN variantes_producto v ON ci.id_variante = v.id_variante
+                JOIN productos p ON v.id_producto = p.id_producto
+                LEFT JOIN ofertas o ON (o.id_variante = v.id_variante OR (o.id_variante IS NULL AND o.id_producto = p.id_producto))
+                    AND o.activa = TRUE
+                    AND (o.fecha_inicio IS NULL OR o.fecha_inicio <= NOW())
+                    AND (o.fecha_fin IS NULL OR o.fecha_fin > NOW())
+                    AND o.id_oferta = (
+                        SELECT o2.id_oferta
+                        FROM ofertas o2
+                        WHERE (o2.id_variante = v.id_variante OR (o2.id_variante IS NULL AND o2.id_producto = p.id_producto))
+                            AND o2.activa = TRUE
+                            AND (o2.fecha_inicio IS NULL OR o2.fecha_inicio <= NOW())
+                            AND (o2.fecha_fin IS NULL OR o2.fecha_fin > NOW())
+                        ORDER BY (o2.id_variante IS NOT NULL) DESC, o2.fecha_creacion DESC, o2.id_oferta DESC
+                        LIMIT 1
+                    )
+                WHERE ci.id_item = %s
+            """, (id_item,))
+            item = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return item
 
     @staticmethod
@@ -284,22 +308,26 @@ class CarritoItem:
             id_carrito (int, optional): ID del carrito para verificar propiedad.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        if id_carrito is not None:
-            # Actualizar asegurando que el ítem pertenece al carrito especificado
-            cursor.execute(
-                "UPDATE carrito_items SET cantidad = %s WHERE id_item = %s AND id_carrito = %s",
-                (nueva_cantidad, id_item, id_carrito)
-            )
-        else:
-            # Actualizar directamente por id_item
-            cursor.execute(
-                "UPDATE carrito_items SET cantidad = %s WHERE id_item = %s",
-                (nueva_cantidad, id_item)
-            )
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            if id_carrito is not None:
+                # Actualizar asegurando que el ítem pertenece al carrito especificado
+                cursor.execute(
+                    "UPDATE carrito_items SET cantidad = %s WHERE id_item = %s AND id_carrito = %s",
+                    (nueva_cantidad, id_item, id_carrito)
+                )
+            else:
+                # Actualizar directamente por id_item
+                cursor.execute(
+                    "UPDATE carrito_items SET cantidad = %s WHERE id_item = %s",
+                    (nueva_cantidad, id_item)
+                )
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def vaciar_por_carrito(id_carrito):
@@ -310,11 +338,15 @@ class CarritoItem:
             id_carrito (int): ID del carrito a limpiar.
         """
         conn = get_connection()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM carrito_items WHERE id_carrito = %s", (id_carrito,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM carrito_items WHERE id_carrito = %s", (id_carrito,))
+            conn.commit()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     @staticmethod
     def contar_items(id_usuario):
@@ -328,16 +360,20 @@ class CarritoItem:
             int: Suma de las cantidades de todos los ítems en el carrito (0 si está vacío).
         """
         conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-        # Sumar las cantidades de todas las líneas del carrito del usuario
-        cursor.execute("""
-            SELECT COALESCE(SUM(ci.cantidad), 0) AS total
-            FROM carrito_items ci
-            JOIN carritos c ON ci.id_carrito = c.id_carrito
-            WHERE c.id_usuario = %s
-        """, (id_usuario,))
-        fila = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            # Sumar las cantidades de todas las líneas del carrito del usuario
+            cursor.execute("""
+                SELECT COALESCE(SUM(ci.cantidad), 0) AS total
+                FROM carrito_items ci
+                JOIN carritos c ON ci.id_carrito = c.id_carrito
+                WHERE c.id_usuario = %s
+            """, (id_usuario,))
+            fila = cursor.fetchone()
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
         return int(fila["total"]) if fila else 0
 

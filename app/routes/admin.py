@@ -1292,20 +1292,24 @@ def nueva_compra():
 
     # Catálogo de variantes activas con stock actual, presentación y categoría
     conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    cursor.execute("""
-        SELECT v.id_variante, v.id_producto, v.presentacion, v.precio, v.stock, v.sku,
-               p.nombre_producto, p.marca, c.nombre_categoria
-        FROM variantes_producto v
-        JOIN productos p ON v.id_producto = p.id_producto
-        LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
-        LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
-        WHERE p.activo = TRUE
-        ORDER BY p.nombre_producto ASC, v.presentacion ASC
-    """)
-    variantes_catalogo = cursor.fetchall()
-    cursor.close()
-    conn.close()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT v.id_variante, v.id_producto, v.presentacion, v.precio, v.stock, v.sku,
+                   p.nombre_producto, p.marca, c.nombre_categoria
+            FROM variantes_producto v
+            JOIN productos p ON v.id_producto = p.id_producto
+            LEFT JOIN productos_categorias pc ON p.id_producto = pc.id_producto
+            LEFT JOIN categorias c ON pc.id_categoria = c.id_categoria
+            WHERE p.activo = TRUE
+            ORDER BY p.nombre_producto ASC, v.presentacion ASC
+        """)
+        variantes_catalogo = cursor.fetchall()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
 
     if request.method == "POST":
         id_usuario = session.get("id_usuario")
@@ -1494,21 +1498,25 @@ def editar_proveedor(id_proveedor):
 
     # Obtener historial de las últimas 10 compras asociadas a este proveedor
     conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    cursor.execute("""
-        SELECT c.id_compra, c.fecha_compra, c.total,
-               COUNT(cd.id_detalle_compra) as total_items,
-               COALESCE(SUM(cd.cantidad), 0) as total_unidades
-        FROM compras c
-        LEFT JOIN compra_detalle cd ON c.id_compra = cd.id_compra
-        WHERE c.id_proveedor = %s
-        GROUP BY c.id_compra, c.fecha_compra, c.total
-        ORDER BY c.fecha_compra DESC
-        LIMIT 10
-    """, (id_proveedor,))
-    compras_asociadas = cursor.fetchall()
-    cursor.close()
-    conn.close()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT c.id_compra, c.fecha_compra, c.total,
+                   COUNT(cd.id_detalle_compra) as total_items,
+                   COALESCE(SUM(cd.cantidad), 0) as total_unidades
+            FROM compras c
+            LEFT JOIN compra_detalle cd ON c.id_compra = cd.id_compra
+            WHERE c.id_proveedor = %s
+            GROUP BY c.id_compra, c.fecha_compra, c.total
+            ORDER BY c.fecha_compra DESC
+            LIMIT 10
+        """, (id_proveedor,))
+        compras_asociadas = cursor.fetchall()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
 
     return render_template(
         "admin/proveedores/editar.html",
