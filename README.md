@@ -251,3 +251,18 @@ Generar una `SECRET_KEY`: `python -c "import secrets; print(secrets.token_hex(32
 
 ### Conexión a la BD
 `config.py` acepta, en este orden: `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASSWORD`/`DB_NAME`, `DATABASE_URL`/`MYSQL_URL`, o las variables de respaldo `DATABASE_*`/`MYSQL*`.
+
+### Medir tiempos en Render
+El panel de Render (*Start Command* en *Settings*) puede sobrescribir `scripts/start.sh`. Si tienes configurado el comando directamente en el panel, actualiza la línea de inicio a:
+
+```sh
+gunicorn -b 0.0.0.0:$PORT --timeout 120 --access-logfile - --access-logformat '%(h)s "%(r)s" %(s)s %(D)sµs' "app:create_app()"
+```
+
+Con este formato, cada línea del log de acceso en Render mostrará al final el tiempo de respuesta en microsegundos (`%(D)s`). Por ejemplo:
+
+```text
+10.0.0.1 "GET /productos/ HTTP/1.1" 200 152340µs
+```
+
+En ese ejemplo, `152340µs` equivalen a **152 ms** (divide los microsegundos entre 1000 para obtener milisegundos).
