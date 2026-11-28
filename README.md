@@ -46,15 +46,11 @@ Sistema de e-commerce para venta de licores premium desarrollado con Flask.
      SECRET_KEY=tu_clave_secreta
      ```
 
-5. Ejecutar esquema de base de datos:
+5. Inicializar esquema, datos de prueba y migraciones:
    ```bash
-   mysql -u tu_usuario -p beerhouse_db < database/schema.sql
+   python -m scripts.init_db
    ```
-
-6. (Opcional) Cargar datos de prueba:
-   ```bash
-   mysql -u tu_usuario -p beerhouse_db < database/seed_data.sql
-   ```
+   *(Si deseas omitir los datos de prueba iniciales, usa `python -m scripts.init_db --no-seed`.)*
 
 ## Ejecución
 

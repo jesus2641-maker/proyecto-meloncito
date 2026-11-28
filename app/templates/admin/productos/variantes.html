@@ -76,7 +76,7 @@
                             </td>
                         </form>
                         <td>
-                            <button type="button" class="btn btn-sm btn-danger" onclick="confirmarEliminarVariante({{ v.id_variante }}, '{{ v.presentacion }}')">Eliminar</button>
+                            <button type="button" class="btn btn-sm btn-danger" data-id="{{ v.id_variante }}" data-presentacion="{{ v.presentacion }}" onclick="confirmarEliminarVariante(this)">Eliminar</button>
                         </td>
                     </tr>
                     {% endfor %}
@@ -146,7 +146,9 @@
 </form>
 
 <script>
-function confirmarEliminarVariante(id, presentacion) {
+function confirmarEliminarVariante(btn) {
+    const id = btn.dataset.id;
+    const presentacion = btn.dataset.presentacion || '';
     showConfirm(
         'Eliminar Variante',
         `¿Estás seguro de eliminar la variante "${presentacion}"?`,

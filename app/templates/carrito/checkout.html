@@ -136,8 +136,8 @@
                              role="radio"
                              aria-checked="{% if loop.first %}true{% else %}false{% endif %}"
                              tabindex="0"
-                             onclick="seleccionarMetodoGuardado({{ mp.id_metodo_pago }}, '{{ mp.tipo }}')"
-                             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();seleccionarMetodoGuardado({{ mp.id_metodo_pago }}, '{{ mp.tipo }}');}">
+                             onclick="seleccionarMetodoGuardado(this)"
+                             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();seleccionarMetodoGuardado(this);}">
                             <div class="checkout-payment-card-top">
                                 <div class="checkout-payment-card-icon {% if mp.tipo == 'PayPal' %}paypal-icon{% else %}cash-icon{% endif %}" aria-hidden="true">
                                     {% if mp.tipo == 'PayPal' %}
@@ -437,7 +437,12 @@ function toggleDetallePago(tipo) {
     }
 }
 
-function seleccionarMetodoGuardado(idMetodo, tipo) {
+function seleccionarMetodoGuardado(elOrId, tipo) {
+    let idMetodo = elOrId;
+    if (elOrId && elOrId.dataset) {
+        idMetodo = parseInt(elOrId.dataset.idMp, 10);
+        tipo = elOrId.dataset.method || 'Efectivo contra entrega';
+    }
     // 1. Marcar radio de id_metodo_pago
     const radioMp = document.getElementById('mp_radio_' + idMetodo);
     if (radioMp) radioMp.checked = true;

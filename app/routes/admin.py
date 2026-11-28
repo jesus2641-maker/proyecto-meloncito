@@ -16,7 +16,7 @@ Centraliza todas las operaciones administrativas del sistema Beer House:
 # Módulos estándar para logging, expresiones regulares, fechas y precisión decimal
 import logging
 import re
-from flask import Blueprint, render_template, session, redirect, url_for, flash, request, abort, jsonify, Response
+from flask import Blueprint, render_template, session, redirect, url_for, flash, request, abort, jsonify, Response, current_app
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 # Modelos de dominio del sistema
@@ -32,7 +32,7 @@ from app.models.compra import Compra, CompraDetalle
 from app.models.reporte import Reporte
 # Utilidades de reportes, almacenamiento en la nube, correo y conexión a BD
 from app.utils.reportes_utils import parsear_rango_fechas, elegir_agrupacion, generar_csv
-from app.utils.cloudinary_utils import upload_image, delete_image
+from app.utils.cloudinary_utils import upload_image, delete_image, validar_archivo_imagen
 from app.utils.email_service import send_order_status_update_email
 from app.utils.db import get_connection
 
@@ -301,18 +301,23 @@ def editar_producto(id_producto):
             flash("El nombre del producto es obligatorio", "danger")
             return render_template("admin/productos/formulario.html", producto=producto, categorias=categorias)
 
-        # Manejar subida de nueva imagen a Cloudinary reemplazando la anterior si existía
-        imagen_public_id = producto.get('imagen_public_id')
+        # Manejar subida de nueva imagen a Cloudinary (subir y guardar en BD antes de borrar la anterior)
+        imagen_anterior_public_id = producto.get('imagen_public_id')
+        imagen_public_id = imagen_anterior_public_id
         imagen_file = request.files.get("imagen_file")
+        subio_nueva_imagen = False
 
         if imagen_file and imagen_file.filename:
-            if producto.get('imagen_public_id'):
-                delete_image(producto['imagen_public_id'])
+            img_ok, img_err = validar_archivo_imagen(imagen_file)
+            if not img_ok:
+                flash(img_err, "danger")
+                return render_template("admin/productos/formulario.html", producto=producto, categorias=categorias)
 
             cloudinary_result = upload_image(imagen_file, folder="beerhouse/productos")
             if cloudinary_result:
                 imagen_url = cloudinary_result['secure_url']
                 imagen_public_id = cloudinary_result['public_id']
+                subio_nueva_imagen = True
             else:
                 flash("Error al subir la nueva imagen. Verifica que las credenciales de Cloudinary estén configuradas en .env", "danger")
                 return render_template("admin/productos/formulario.html", producto=producto, categorias=categorias)
@@ -334,6 +339,17 @@ def editar_producto(id_producto):
             activo=activo,
             lista_categorias=lista_categorias
         )
+
+        # Solo tras guardar en BD, borrar la imagen anterior sin interrumpir si Cloudinary falla
+        if subio_nueva_imagen and imagen_anterior_public_id and imagen_anterior_public_id != imagen_public_id:
+            try:
+                delete_image(imagen_anterior_public_id)
+            except Exception:
+                logger.exception(
+                    "Producto %s actualizado, pero falló eliminar la imagen anterior (%s) en Cloudinary",
+                    id_producto,
+                    imagen_anterior_public_id,
+                )
 
         flash(f"Producto '{nombre_producto}' actualizado correctamente", "success")
         return redirect(url_for("admin.productos"))
@@ -373,8 +389,9 @@ def eliminar_producto(id_producto):
         flash("Producto eliminado correctamente", "success")
     except ValueError as e:
         flash(str(e), "warning")
-    except Exception as e:
-        flash(f"Error al eliminar el producto: {str(e)}", "danger")
+    except Exception:
+        current_app.logger.exception("Error al eliminar el producto %s", id_producto)
+        flash("No se pudo eliminar. Intenta de nuevo.", "danger")
 
     return redirect(url_for("admin.productos"))
 
@@ -509,8 +526,11 @@ def eliminar_variante(id_variante):
     try:
         VarianteProducto.eliminar(id_variante)
         flash("Variante eliminada", "info")
+    except ValueError as e:
+        flash(str(e), "warning")
     except Exception:
-        flash("No se puede eliminar la variante porque está asociada a pedidos previos", "warning")
+        current_app.logger.exception("Error al eliminar la variante %s", id_variante)
+        flash("No se pudo eliminar. Intenta de nuevo.", "danger")
 
     return redirect(url_for("admin.variantes_producto", id_producto=id_producto))
 
@@ -632,23 +652,40 @@ def editar_categoria(id_categoria):
         flash("El nombre de categoría es obligatorio", "danger")
     else:
         try:
-            # Manejar subida de nueva imagen a Cloudinary reemplazando la anterior si existía
-            imagen_public_id = categoria.get('imagen_public_id')
+            # Manejar subida de nueva imagen a Cloudinary (subir y guardar en BD antes de borrar la anterior)
+            imagen_anterior_public_id = categoria.get('imagen_public_id')
+            imagen_public_id = imagen_anterior_public_id
             imagen_file = request.files.get("imagen_file")
+            subio_nueva_imagen = False
 
             if imagen_file and imagen_file.filename:
-                if categoria.get('imagen_public_id'):
-                    delete_image(categoria['imagen_public_id'])
+                img_ok, img_err = validar_archivo_imagen(imagen_file)
+                if not img_ok:
+                    flash(img_err, "danger")
+                    return redirect(url_for("admin.categorias"))
 
                 cloudinary_result = upload_image(imagen_file, folder="beerhouse/categorias")
                 if cloudinary_result:
                     imagen_url = cloudinary_result['secure_url']
                     imagen_public_id = cloudinary_result['public_id']
+                    subio_nueva_imagen = True
                 else:
                     flash("Error al subir la nueva imagen. Verifica que las credenciales de Cloudinary estén configuradas en .env", "danger")
                     return redirect(url_for("admin.categorias"))
 
             Categoria.actualizar(id_categoria, nombre, descripcion, imagen_url, imagen_public_id)
+
+            # Solo tras guardar en BD, borrar la imagen anterior sin interrumpir si Cloudinary falla
+            if subio_nueva_imagen and imagen_anterior_public_id and imagen_anterior_public_id != imagen_public_id:
+                try:
+                    delete_image(imagen_anterior_public_id)
+                except Exception:
+                    logger.exception(
+                        "Categoría %s actualizada, pero falló eliminar la imagen anterior (%s) en Cloudinary",
+                        id_categoria,
+                        imagen_anterior_public_id,
+                    )
+
             flash("Categoría actualizada correctamente", "success")
         except Exception:
             flash("Error: el nombre ya pertenece a otra categoría", "danger")

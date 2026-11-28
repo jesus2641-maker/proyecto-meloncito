@@ -12,8 +12,10 @@ Este archivo implementa el patrón Application Factory (`create_app`) que:
    y manejadores personalizados de errores HTTP (404 y 500).
 """
 
-from flask import Flask, redirect, url_for, render_template, session, g, request
+from urllib.parse import urlparse
+from flask import Flask, redirect, url_for, render_template, session, g, request, flash
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.exceptions import RequestEntityTooLarge
 from config import Config
 from app.utils.db import init_db_app
 
@@ -32,6 +34,8 @@ def create_app():
     app = Flask(__name__)
     # Cargamos las variables y parámetros de configuración definidos en `config.Config`
     app.config.from_object(Config)
+    # Límite máximo de carga por petición HTTP (5 MB) para evitar subidas excesivas de imágenes
+    app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
     # Detrás del proxy de Render (o cualquier PaaS) la petición llega por HTTP
     # interno; ProxyFix lee X-Forwarded-* para que Flask sepa que el cliente
@@ -266,5 +270,44 @@ def create_app():
             return render_template("errors/500.html"), 500
         except Exception:
             return "<h1>500 Internal Server Error</h1><p>Error interno del servidor. Revisa los logs del servidor.</p>", 500
+
+    # Manejador global de error 413 - Archivo o petición supera MAX_CONTENT_LENGTH (5 MB)
+    @app.errorhandler(RequestEntityTooLarge)
+    def archivo_demasiado_grande(error):
+        """
+        Informa al usuario cuando el archivo subido supera el límite de 5 MB.
+        """
+        flash("La imagen supera 5 MB.", "danger")
+        ref = request.referrer
+        if ref and urlparse(ref).netloc == request.host:
+            return redirect(ref)
+        return redirect(request.path or "/")
+
+    # Headers de seguridad HTTP aplicados a todas las respuestas de la aplicación
+    @app.after_request
+    def agregar_headers_seguridad(response):
+        """
+        Añade encabezados HTTP de seguridad estándar en cada respuesta.
+
+        Nota sobre CSP: no se activa `Content-Security-Policy` todavía porque
+        el sitio utiliza scripts de CDN, manejadores en línea y estilos inline;
+        política sugerida para fase posterior (con nonces o migración a archivos externos):
+        default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.paypal.com;
+        style-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com 'unsafe-inline';
+        img-src 'self' data: https://res.cloudinary.com;
+        """
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+
+        # HSTS únicamente en conexiones HTTPS reales o cuando BASE_URL usa https:// (nunca en localhost HTTP)
+        base_url = str(app.config.get("BASE_URL", "") or "")
+        if request.is_secure or base_url.startswith("https://"):
+            response.headers.setdefault(
+                "Strict-Transport-Security",
+                "max-age=31536000; includeSubDomains",
+            )
+        return response
 
     return app

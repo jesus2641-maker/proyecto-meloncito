@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS carrito_items (
     id_carrito INT NOT NULL,
     id_variante INT NOT NULL,
     cantidad INT NOT NULL DEFAULT 1,
+    UNIQUE KEY uq_carrito_variante (id_carrito, id_variante),
     FOREIGN KEY (id_carrito) REFERENCES carritos(id_carrito) ON DELETE CASCADE,
     FOREIGN KEY (id_variante) REFERENCES variantes_producto(id_variante)
 );
@@ -245,9 +246,24 @@ CREATE TABLE IF NOT EXISTS pagos (
     paypal_capture_id VARCHAR(64) NULL,
     monto DECIMAL(10,2) NOT NULL,
     moneda CHAR(3) NOT NULL,
+    tasa_cop_usd DECIMAL(10,2) NULL,
+    monto_usd DECIMAL(10,2) NULL,
     estado ENUM('pendiente','completado','fallido','cancelado','reembolsado') NOT NULL DEFAULT 'pendiente',
     fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP,
     fecha_actualizacion DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_pagos_id_pedido (id_pedido),
     FOREIGN KEY (id_pedido) REFERENCES pedidos(id_pedido) ON DELETE RESTRICT
+);
+
+-- --------------------------------------------
+-- Tabla: login_intentos
+-- --------------------------------------------
+CREATE TABLE IF NOT EXISTS login_intentos (
+    id_intento INT AUTO_INCREMENT PRIMARY KEY,
+    ip VARCHAR(45) NOT NULL,
+    email VARCHAR(150) NOT NULL,
+    intentos INT NOT NULL DEFAULT 1,
+    ultimo_intento DATETIME NOT NULL,
+    bloqueado_hasta DATETIME NULL,
+    UNIQUE KEY uq_login_ip_email (ip, email)
 );

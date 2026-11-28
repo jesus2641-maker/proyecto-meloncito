@@ -51,8 +51,8 @@
                         </td>
                         <td>
                             <div class="action-buttons">
-                                <button type="button" class="btn btn-sm btn-outline" onclick="abrirModalEditar({{ cat.id_categoria }}, '{{ cat.nombre_categoria }}', '{{ cat.descripcion or '' }}', '{{ cat.imagen_url or '' }}')">Editar</button>
-                                <button type="button" class="btn btn-sm btn-danger" onclick="confirmarEliminarCategoria({{ cat.id_categoria }}, '{{ cat.nombre_categoria }}')">Eliminar</button>
+                                <button type="button" class="btn btn-sm btn-outline" data-id="{{ cat.id_categoria }}" data-nombre="{{ cat.nombre_categoria }}" data-descripcion="{{ cat.descripcion or '' }}" data-imagen-url="{{ cat.imagen_url or '' }}" onclick="abrirModalEditar(this)">Editar</button>
+                                <button type="button" class="btn btn-sm btn-danger" data-id="{{ cat.id_categoria }}" data-nombre="{{ cat.nombre_categoria }}" onclick="confirmarEliminarCategoria(this)">Eliminar</button>
                             </div>
                         </td>
                     </tr>
@@ -150,11 +150,11 @@ function cerrarModalNueva() {
     document.getElementById('modalNueva').classList.remove('modal-open');
 }
 
-function abrirModalEditar(id, nombre, descripcion, imagenUrl) {
-    document.getElementById('editIdCategoria').value = id;
-    document.getElementById('editNombreCategoria').value = nombre;
-    document.getElementById('editDescripcion').value = descripcion;
-    document.getElementById('editImagenUrl').value = imagenUrl || '';
+function abrirModalEditar(btn) {
+    document.getElementById('editIdCategoria').value = btn.dataset.id || '';
+    document.getElementById('editNombreCategoria').value = btn.dataset.nombre || '';
+    document.getElementById('editDescripcion').value = btn.dataset.descripcion || '';
+    document.getElementById('editImagenUrl').value = btn.dataset.imagenUrl || '';
     document.getElementById('modalEditar').classList.add('modal-open');
 }
 
@@ -167,7 +167,9 @@ function guardarEdicion() {
     document.getElementById('formEditarCategoria').submit();
 }
 
-function confirmarEliminarCategoria(id, nombre) {
+function confirmarEliminarCategoria(btn) {
+    const id = btn.dataset.id;
+    const nombre = btn.dataset.nombre || '';
     showConfirm(
         'Eliminar Categoría',
         `¿Estás seguro de eliminar la categoría "${nombre}"?`,

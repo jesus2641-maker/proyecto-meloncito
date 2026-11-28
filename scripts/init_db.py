@@ -24,8 +24,77 @@ from config import Config
 RAIZ = Path(__file__).resolve().parent.parent
 SCHEMA = RAIZ / "database" / "schema.sql"
 SEED = RAIZ / "database" / "seed_data.sql"
+MIGRATIONS_DIR = RAIZ / "database" / "migrations"
 
 _IGNORAR = re.compile(r"^\s*(CREATE\s+DATABASE|USE)\b", re.IGNORECASE)
+_RE_ALTER_TABLE = re.compile(r"^\s*ALTER\s+TABLE\s+`?([A-Za-z0-9_]+)`?\s+(.*)$", re.IGNORECASE | re.DOTALL)
+_RE_ADD_COLUMN = re.compile(r"\bADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_]+)`?", re.IGNORECASE)
+_RE_ADD_CONSTRAINT = re.compile(r"\bADD\s+CONSTRAINT\s+`?([A-Za-z0-9_]+)`?", re.IGNORECASE)
+_RE_ADD_UNIQUE = re.compile(r"\bADD\s+UNIQUE\s+(?:KEY|INDEX)\s+`?([A-Za-z0-9_]+)`?", re.IGNORECASE)
+
+
+def _columna_existe(cursor, db_name: str, tabla: str, columna: str) -> bool:
+    cursor.execute(
+        """
+        SELECT 1
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = %s
+        LIMIT 1
+        """,
+        (db_name, tabla, columna),
+    )
+    return cursor.fetchone() is not None
+
+
+def _restriccion_existe(cursor, db_name: str, tabla: str, nombre: str) -> bool:
+    cursor.execute(
+        """
+        SELECT 1
+        FROM information_schema.TABLE_CONSTRAINTS
+        WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND CONSTRAINT_NAME = %s
+        LIMIT 1
+        """,
+        (db_name, tabla, nombre),
+    )
+    return cursor.fetchone() is not None
+
+
+def _indice_existe(cursor, db_name: str, tabla: str, indice: str) -> bool:
+    cursor.execute(
+        """
+        SELECT 1
+        FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND INDEX_NAME = %s
+        LIMIT 1
+        """,
+        (db_name, tabla, indice),
+    )
+    return cursor.fetchone() is not None
+
+
+def _debe_omitir_alter(cursor, db_name: str, sql: str) -> bool:
+    """Verifica en information_schema si un ALTER TABLE ADD ya fue aplicado."""
+    if not db_name:
+        return False
+    m = _RE_ALTER_TABLE.match(sql)
+    if not m:
+        return False
+    tabla = m.group(1)
+    cuerpo = m.group(2)
+
+    cols = _RE_ADD_COLUMN.findall(cuerpo)
+    if cols and all(_columna_existe(cursor, db_name, tabla, c) for c in cols):
+        return True
+
+    constraints = _RE_ADD_CONSTRAINT.findall(cuerpo)
+    if constraints and all(_restriccion_existe(cursor, db_name, tabla, c) for c in constraints):
+        return True
+
+    uniques = _RE_ADD_UNIQUE.findall(cuerpo)
+    if uniques and all(_indice_existe(cursor, db_name, tabla, u) for u in uniques):
+        return True
+
+    return False
 
 
 def leer_sentencias(ruta: Path):
@@ -40,11 +109,22 @@ def leer_sentencias(ruta: Path):
     return [s.strip() for s in "\n".join(lineas).split(";") if s.strip()]
 
 
-def ejecutar_archivo(cursor, ruta: Path):
+def ejecutar_archivo(cursor, ruta: Path, db_name: str = None):
     sentencias = leer_sentencias(ruta)
+    ejecutadas = 0
     for sql in sentencias:
-        cursor.execute(sql)
-    print(f"  ✔ {ruta.name}: {len(sentencias)} sentencias")
+        if db_name and _debe_omitir_alter(cursor, db_name, sql):
+            continue
+        try:
+            cursor.execute(sql)
+            if cursor.with_rows:
+                cursor.fetchall()
+            ejecutadas += 1
+        except mysql.connector.Error as err:
+            raise RuntimeError(
+                f"Error ejecutando {ruta.name}: {err}"
+            ) from err
+    print(f"  ✔ {ruta.name}: {ejecutadas}/{len(sentencias)} sentencias ejecutadas")
 
 
 def main():
@@ -53,16 +133,21 @@ def main():
     conn = mysql.connector.connect(**cfg)
     try:
         cur = conn.cursor()
-        ejecutar_archivo(cur, SCHEMA)
+        ejecutar_archivo(cur, SCHEMA, db_name=cfg["database"])
         conn.commit()
 
         if "--no-seed" not in sys.argv:
             cur.execute("SELECT COUNT(*) FROM categorias")
             if cur.fetchone()[0] == 0:
-                ejecutar_archivo(cur, SEED)
+                ejecutar_archivo(cur, SEED, db_name=cfg["database"])
                 conn.commit()
             else:
                 print("  • Ya hay datos, se omite el seed")
+
+        if MIGRATIONS_DIR.exists():
+            for migracion in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                ejecutar_archivo(cur, migracion, db_name=cfg["database"])
+                conn.commit()
         cur.close()
     finally:
         conn.close()

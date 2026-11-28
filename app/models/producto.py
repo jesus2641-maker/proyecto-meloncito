@@ -454,43 +454,71 @@ class Producto:
         Raises:
             ValueError: Si el producto tiene pedidos activos asociados.
         """
+        import logging
         from app.utils.cloudinary_utils import delete_image
 
+        log = logging.getLogger(__name__)
         conn = get_connection()
         cursor = conn.cursor(dictionary=True)
+        imagen_public_id = None
 
         try:
-            # Verificar que ninguna variante del producto esté en pedidos en curso (1=pendiente, 2=confirmado, 3=en camino)
+            # Verificar que ninguna variante del producto esté referenciada en pedidos, compras o carritos
             cursor.execute("""
-                SELECT COUNT(*) as total_pedidos
+                SELECT COUNT(*) AS total
                 FROM pedido_detalle pd
-                JOIN pedidos p ON pd.id_pedido = p.id_pedido
                 JOIN variantes_producto v ON pd.id_variante = v.id_variante
-                WHERE v.id_producto = %s AND p.id_estado IN (1, 2, 3)
+                WHERE v.id_producto = %s
             """, (id_producto,))
+            en_pedidos = int((cursor.fetchone() or {}).get("total") or 0)
 
-            resultado = cursor.fetchone()
-            pedidos_activos = resultado["total_pedidos"]
+            cursor.execute("""
+                SELECT COUNT(*) AS total
+                FROM compra_detalle cd
+                JOIN variantes_producto v ON cd.id_variante = v.id_variante
+                WHERE v.id_producto = %s
+            """, (id_producto,))
+            en_compras = int((cursor.fetchone() or {}).get("total") or 0)
 
-            if pedidos_activos > 0:
-                raise ValueError(f"El producto tiene {pedidos_activos} pedido(s) activo(s) y no puede ser eliminado")
+            cursor.execute("""
+                SELECT COUNT(*) AS total
+                FROM carrito_items ci
+                JOIN variantes_producto v ON ci.id_variante = v.id_variante
+                WHERE v.id_producto = %s
+            """, (id_producto,))
+            en_carritos = int((cursor.fetchone() or {}).get("total") or 0)
+
+            if en_pedidos > 0 or en_compras > 0 or en_carritos > 0:
+                raise ValueError(
+                    "Este producto tiene pedidos o compras registradas y no se puede eliminar. Puedes desactivarlo."
+                )
 
             # Recuperar el public_id de Cloudinary antes de borrar la fila
             cursor.execute("SELECT imagen_public_id FROM productos WHERE id_producto = %s", (id_producto,))
             producto = cursor.fetchone()
+            if producto and producto.get("imagen_public_id"):
+                imagen_public_id = producto["imagen_public_id"]
 
-            if producto and producto.get('imagen_public_id'):
-                delete_image(producto['imagen_public_id'])
-
+            # Primero confirmar la eliminación en la base de datos dentro de la transacción
             cursor.execute("DELETE FROM productos WHERE id_producto = %s", (id_producto,))
             conn.commit()
-
-        except Exception as e:
+        except Exception:
             conn.rollback()
-            raise e
+            raise
         finally:
             cursor.close()
             conn.close()
+
+        # Solo después de confirmar el DELETE en BD, intentar borrar la imagen en Cloudinary
+        if imagen_public_id:
+            try:
+                delete_image(imagen_public_id)
+            except Exception:
+                log.exception(
+                    "El producto %s fue eliminado, pero falló el borrado de su imagen en Cloudinary (%s)",
+                    id_producto,
+                    imagen_public_id,
+                )
 
 
 class VarianteProducto:
@@ -735,17 +763,37 @@ class VarianteProducto:
     @staticmethod
     def eliminar(id_variante):
         """
-        Elimina una variante de producto por su ID.
+        Elimina una variante de producto por su ID si no tiene historial asociado.
 
         Args:
             id_variante (int): ID de la variante a eliminar.
+
+        Raises:
+            ValueError: Si la variante tiene pedidos, compras o ítems de carrito asociados.
         """
         conn = get_connection()
         cursor = None
         try:
-            cursor = conn.cursor()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT COUNT(*) AS total FROM pedido_detalle WHERE id_variante = %s", (id_variante,))
+            en_pedidos = int((cursor.fetchone() or {}).get("total") or 0)
+
+            cursor.execute("SELECT COUNT(*) AS total FROM compra_detalle WHERE id_variante = %s", (id_variante,))
+            en_compras = int((cursor.fetchone() or {}).get("total") or 0)
+
+            cursor.execute("SELECT COUNT(*) AS total FROM carrito_items WHERE id_variante = %s", (id_variante,))
+            en_carritos = int((cursor.fetchone() or {}).get("total") or 0)
+
+            if en_pedidos > 0 or en_compras > 0 or en_carritos > 0:
+                raise ValueError(
+                    "Esta variante tiene pedidos o compras registradas y no se puede eliminar. Puedes desactivar el producto."
+                )
+
             cursor.execute("DELETE FROM variantes_producto WHERE id_variante = %s", (id_variante,))
             conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             if cursor is not None:
                 cursor.close()

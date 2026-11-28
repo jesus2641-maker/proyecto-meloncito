@@ -80,7 +80,7 @@
                                         {{ 'Desactivar' if oferta.activa else 'Activar' }}
                                     </button>
                                 </form>
-                                <button type="button" class="btn btn-sm btn-danger" onclick="confirmarEliminarOferta({{ oferta.id_oferta }}, '{{ oferta.titulo }}')">Eliminar</button>
+                                <button type="button" class="btn btn-sm btn-danger" data-id="{{ oferta.id_oferta }}" data-titulo="{{ oferta.titulo }}" onclick="confirmarEliminarOferta(this)">Eliminar</button>
                             </div>
                         </td>
                     </tr>
@@ -101,7 +101,9 @@
 </form>
 
 <script>
-function confirmarEliminarOferta(id, titulo) {
+function confirmarEliminarOferta(btn) {
+    const id = btn.dataset.id;
+    const titulo = btn.dataset.titulo || '';
     showConfirm(
         'Eliminar Oferta',
         `¿Estás seguro de eliminar la oferta "${titulo}"?`,

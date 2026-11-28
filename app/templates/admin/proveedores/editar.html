@@ -179,7 +179,8 @@
                     </p>
                 </div>
                 <form method="POST" action="{{ url_for('admin.eliminar_proveedor', id_proveedor=proveedor.id_proveedor) }}"
-                      onsubmit="return confirm('¿Estás seguro de que deseas eliminar permanentemente al proveedor {{ proveedor.nombre }}? Esta acción no se puede deshacer.');">
+                      data-nombre="{{ proveedor.nombre }}"
+                      onsubmit="return confirmarEliminarProveedor(this);">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-danger">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -194,4 +195,23 @@
         </div>
     </div>
 </section>
+
+<script>
+let proveedorEliminacionConfirmada = false;
+function confirmarEliminarProveedor(form) {
+    if (proveedorEliminacionConfirmada) {
+        return true;
+    }
+    const nombre = form.dataset.nombre || '';
+    showConfirm(
+        'Eliminar Proveedor',
+        `¿Estás seguro de que deseas eliminar permanentemente al proveedor "${nombre}"? Esta acción no se puede deshacer.`,
+        function() {
+            proveedorEliminacionConfirmada = true;
+            form.submit();
+        }
+    );
+    return false;
+}
+</script>
 {% endblock %}
