@@ -87,7 +87,7 @@ def ver_carrito():
     return render_template("carrito/ver.html", items=items, total=total)
 
 
-@carrito_bp.route("/agregar", methods=["POST"])
+@carrito_bp.route("/agregar", methods=["GET", "POST"])
 @requiere_login(mensaje="Inicia sesión para agregar productos al carrito")
 def agregar():
     """
@@ -101,6 +101,9 @@ def agregar():
         flask.Response | tuple[flask.Response, int]: Respuesta JSON (AJAX) o
             redirección HTTP (formulario estándar).
     """
+    if request.method == "GET":
+        return redirect(url_for("productos.catalogo"))
+
     # Detecta si el cliente espera una respuesta JSON (AJAX / Fetch API)
     # NOTA: Esta ruta responde diferente si la petición viene por fetch/AJAX (devuelve JSON)
     # o por un <form> HTML tradicional (redirige con mensaje flash).
