@@ -66,7 +66,7 @@ def catalogo():
         if not busqueda_limpia:
             # Si el usuario envió búsqueda vacía o solo espacios sin categoría, evita consultar todo
             if not categoria_id:
-                mensaje_busqueda = "Por favor ingresa un término para realizar la búsqueda."
+                mensaje_busqueda = "Escribe un término o elige una categoría para buscar."
                 ejecutar_consulta = False
             busqueda_final = ""
         else:

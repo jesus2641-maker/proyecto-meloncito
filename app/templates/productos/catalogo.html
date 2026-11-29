@@ -31,7 +31,7 @@
         
         <div class="filter-category">
             <select name="categoria" class="filter-select">
-                <option value="">Todas las categorías</option>
+                <option value="" disabled {% if not categoria_seleccionada %}selected{% endif %}>Elige una categoría</option>
                 {% for cat in categorias %}
                 <option value="{{ cat.id_categoria }}" 
                         {% if categoria_seleccionada == cat.id_categoria|string %}selected{% endif %}>

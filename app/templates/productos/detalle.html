@@ -2,7 +2,7 @@
 {% block title %}{{ producto.nombre_producto }} — Beer House Premium{% endblock %}
 {% block content %}
 <!-- Breadcrumb -->
-<div class="container" style="padding-top: 120px; padding-bottom: 24px;">
+<div class="container pdp-breadcrumb-wrap">
     <div class="breadcrumb">
         <a href="{{ url_for('inicio') }}">Inicio</a>
         <span class="breadcrumb-separator">/</span>
@@ -13,22 +13,24 @@
 </div>
 
 <!-- Product Detail Section -->
-<section class="container">
+<section class="container product-detail-page">
     <div class="product-detail">
         <!-- Product Image -->
         <div class="product-detail-image">
-            {% if producto.imagen_url %}
-            <img src="{{ producto.imagen_url }}" alt="{{ producto.nombre_producto }}" class="detail-image">
-            {% else %}
-            <div class="detail-image-placeholder">
-                <svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
-                    <path d="M10 2v7.31"></path>
-                    <path d="M14 2v7.31"></path>
-                    <path d="M8.5 2h7"></path>
-                    <path d="M14 9.3a6.5 6.5 0 1 1-4 0"></path>
-                </svg>
+            <div class="pdp-image-frame">
+                {% if producto.imagen_url %}
+                <img src="{{ producto.imagen_url }}" alt="{{ producto.nombre_producto }}" class="detail-image">
+                {% else %}
+                <div class="detail-image-placeholder">
+                    <svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                        <path d="M10 2v7.31"></path>
+                        <path d="M14 2v7.31"></path>
+                        <path d="M8.5 2h7"></path>
+                        <path d="M14 9.3a6.5 6.5 0 1 1-4 0"></path>
+                    </svg>
+                </div>
+                {% endif %}
             </div>
-            {% endif %}
         </div>
         
         <!-- Product Info -->
@@ -75,13 +77,18 @@
                                    data-disponible="{{ 'true' if v.disponible else 'false' }}"
                                    {% if is_selected %}checked{% endif %}>
                             <div class="variant-option-content">
-                                <span class="variant-option-name">{{ v.presentacion }}</span>
+                                <div class="pdp-variant-left">
+                                    <span class="pdp-variant-radio" aria-hidden="true"></span>
+                                    <div class="pdp-variant-meta">
+                                        <span class="variant-option-name">{{ v.presentacion }}</span>
+                                        {% if v.disponible %}
+                                        <span class="variant-option-stock">{{ v.stock }} disponibles</span>
+                                        {% else %}
+                                        <span class="badge bg-danger pdp-variant-badge">No disponible</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
                                 <span class="variant-option-price">${{ "{:,.0f}".format(v.precio) if v.precio else '0' }}</span>
-                                {% if v.disponible %}
-                                <span class="variant-option-stock">{{ v.stock }} disponibles</span>
-                                {% else %}
-                                <span class="badge bg-danger mt-1">No disponible</span>
-                                {% endif %}
                             </div>
                         </label>
                         {% endfor %}
