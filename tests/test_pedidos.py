@@ -29,8 +29,15 @@ from app.utils.db import get_connection
 
 
 class TestIntegridadPedidos(unittest.TestCase):
+    """
+    Pruebas de integración del ciclo de vida de pedidos:
+    verifica cálculo de total en el servidor, descuento y devolución única de stock,
+    máquina de estados permitidos, aislamiento entre usuarios y validación de pagos en checkout.
+    """
+
     @classmethod
     def setUpClass(cls):
+        """Crea dos usuarios aislados, dirección, métodos de pago y respalda el stock inicial."""
         cls.pedidos_creados = []
         cls.direcciones_creadas = []
         cls.metodos_pago_creados = []
@@ -144,6 +151,8 @@ class TestIntegridadPedidos(unittest.TestCase):
                         pedidos_ids.append(pid)
 
             # 1. Borrar pedido_detalle y pedidos creados
+            # NOTA: En esta clase todos los pedidos usan contraentrega (sin filas en `pagos`);
+            # si alguno creara un registro en `pagos`, habría que borrar `pagos` primero por `ON DELETE RESTRICT`.
             if pedidos_ids:
                 p_ph = ", ".join(["%s"] * len(pedidos_ids))
                 cur.execute(
@@ -223,6 +232,7 @@ class TestIntegridadPedidos(unittest.TestCase):
             conn.close()
 
     def setUp(self):
+        """Inicializa el cliente de pruebas con la cookie de mayoría de edad ya aceptada."""
         if not self.variantes_disponibles:
             self.skipTest("No existen variantes de producto en la base de datos para probar pedidos.")
         self.app = create_app()
@@ -233,9 +243,11 @@ class TestIntegridadPedidos(unittest.TestCase):
         self.app_context.push()
 
     def tearDown(self):
+        """Cierra el contexto de aplicación al terminar cada prueba."""
         self.app_context.pop()
 
     def _preparar_carrito(self, id_usuario, id_variante, cantidad):
+        """Vacía el carrito del usuario de prueba, agrega la variante indicada y devuelve sus ítems."""
         carrito = Carrito.obtener_o_crear(id_usuario)
         self.carritos_creados.append(carrito["id_carrito"])
         Carrito.vaciar(carrito["id_carrito"])

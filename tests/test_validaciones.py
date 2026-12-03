@@ -1,11 +1,18 @@
 """
-Pruebas de validación de nombre comercial de proveedor (sin base de datos).
+Pruebas unitarias de `app/utils/validaciones.py` (sin base de datos):
+- Nombre comercial de proveedores (caracteres válidos, longitud máxima e inyecciones).
+- Tipos de método de pago permitidos en perfil vs checkout.
+- Rechazo de números completos de tarjeta en el detalle de pago.
+- Límites de longitud y obligatoriedad en direcciones de entrega.
 
 Ejecutar:  python -m unittest tests.test_validaciones
 """
 
 import unittest
 
+# NOTA: A diferencia de `test_edad.py` y `test_reportes.py`, aquí no se define un `SECRET_KEY`
+# por defecto con `os.environ.setdefault`, por lo que al importar `app` se requiere que exista `.env`
+# o la variable de entorno `SECRET_KEY`.
 from app.utils.validaciones import (
     MAX_NOMBRE_PROVEEDOR,
     MAX_DETALLE_PAGO,
@@ -20,6 +27,7 @@ from app.utils.validaciones import (
 
 
 class TestValidarNombreComercial(unittest.TestCase):
+    """Verifica las reglas de formato, caracteres permitidos y tope de 150 caracteres para proveedores."""
     def test_nombres_comerciales_validos(self):
         nombres_validos = [
             "Bavaria S.A.",
@@ -73,6 +81,7 @@ class TestValidarNombreComercial(unittest.TestCase):
 
 
 class TestValidarPagosYDirecciones(unittest.TestCase):
+    """Verifica validaciones de tipos de pago, protección anti-PAN de tarjetas y límites de dirección."""
     def test_tipos_pago_validos(self):
         self.assertEqual(
             TIPOS_PAGO,

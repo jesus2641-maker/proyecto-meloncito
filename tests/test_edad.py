@@ -20,15 +20,18 @@ from app.utils.validaciones import (
     fecha_maxima_nacimiento,
     validar_fecha_nacimiento,
 )
+# NOTA: `ruta_segura` está definida en `app/utils/validaciones.py`, pero aquí se importa desde
+# `app.routes.edad`, lo cual ejecuta `app/routes/__init__.py` y exige tener instalados Flask y `sib_api_v3_sdk`.
 from app.routes.edad import ruta_segura
 
 MENSAJE_MENOR = "Debes ser mayor de 18 años para registrarte"
 
-# Fecha fija de referencia para todas las pruebas
+# Fecha fija de referencia para todas las pruebas (evita fallos al cambiar el día del sistema)
 HOY = date(2026, 6, 15)
 
 
 class TestCalcularEdad(unittest.TestCase):
+    """Pruebas unitarias del cálculo exacto de años cumplidos incluyendo años bisiestos."""
     def test_cumple_hoy(self):
         """Quien cumple 18 hoy ya tiene 18 años."""
         self.assertEqual(calcular_edad(date(2008, 6, 15), HOY), 18)
@@ -62,6 +65,7 @@ class TestCalcularEdad(unittest.TestCase):
 
 
 class TestValidarFechaNacimiento(unittest.TestCase):
+    """Pruebas de validación de formato ISO, fechas futuras, límite de 120 años y mayoría de edad."""
     def test_justo_18_hoy_es_valido(self):
         valido, mensaje, fecha = validar_fecha_nacimiento("2008-06-15", hoy=HOY)
         self.assertTrue(valido)
@@ -176,6 +180,7 @@ class TestValidarFechaNacimiento(unittest.TestCase):
 
 
 class TestFechaMaximaNacimiento(unittest.TestCase):
+    """Pruebas de cálculo de la fecha máxima permitida para el atributo `max` del input date."""
     def test_hoy_menos_18_anios(self):
         self.assertEqual(fecha_maxima_nacimiento(hoy=HOY), date(2008, 6, 15))
 

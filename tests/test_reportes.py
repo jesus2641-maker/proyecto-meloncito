@@ -24,6 +24,7 @@ HOY = date(2026, 6, 15)
 
 
 class TestParsearRangoFechas(unittest.TestCase):
+    """Pruebas unitarias de parseo, valores por defecto y límite de 366 días en filtros de reportes."""
     def test_rango_por_defecto(self):
         """Sin datos: primer día del mes actual hasta hoy."""
         desde, hasta, error = parsear_rango_fechas("", "", hoy=HOY)
@@ -89,6 +90,7 @@ class TestParsearRangoFechas(unittest.TestCase):
 
 
 class TestElegirAgrupacion(unittest.TestCase):
+    """Verifica que rangos <= 62 días agrupen por `'dia'` y rangos mayores agrupen por `'mes'`."""
     def test_un_dia_es_dia(self):
         self.assertEqual(elegir_agrupacion(HOY, HOY), "dia")
 
@@ -105,6 +107,7 @@ class TestElegirAgrupacion(unittest.TestCase):
 
 
 class TestGenerarCsv(unittest.TestCase):
+    """Pruebas de generación de CSV con delimitador `';'` y neutralización de CSV Injection."""
     def test_delimitador_punto_y_coma_y_tildes(self):
         csv_texto = generar_csv(
             ["Producto", "Presentación", "Unidades"],
@@ -255,6 +258,10 @@ class TestReportesExclusionPagosPayPal(unittest.TestCase):
             conn.close()
 
     def test_pedido_paypal_pendiente_no_suma_a_ventas(self):
+        """
+        Comprueba mediante diferencias (deltas) que un pedido PayPal solo suma a ventas
+        cuando su pago pasa a `'completado'` y deja de sumar si pasa a `'reembolsado'`.
+        """
         from app.models.pago import Pago
         from app.models.pedido import Pedido
         from app.models.reporte import Reporte

@@ -11,8 +11,15 @@ from app.utils.db import get_connection
 
 
 class TestModuloCompras(unittest.TestCase):
+    """
+    Pruebas de integración para proveedores y compras de abastecimiento:
+    verifica transacciones atómicas, incremento real de stock, rollback ante errores,
+    rutas protegidas por rol administrador y bloqueo de borrado con historial.
+    """
+
     @classmethod
     def setUpClass(cls):
+        """Prepara datos base antes de correr la clase y respalda el stock inicial de las variantes."""
         cls.compras_creadas = []
         cls.proveedores_creados = []
         cls.stock_original = {}
@@ -47,6 +54,7 @@ class TestModuloCompras(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """Limpia en orden inverso (hijos -> padres) los registros creados y restaura el stock original."""
         conn = get_connection()
         cur = conn.cursor()
         try:
@@ -88,6 +96,7 @@ class TestModuloCompras(unittest.TestCase):
             conn.close()
 
     def setUp(self):
+        """Crea la app Flask de prueba con CSRF desactivado para enviar formularios POST directos."""
         self.app = create_app()
         self.app.config["WTF_CSRF_ENABLED"] = False
         self.client = self.app.test_client()
@@ -95,6 +104,7 @@ class TestModuloCompras(unittest.TestCase):
         self.app_context.push()
 
     def tearDown(self):
+        """Libera el contexto de aplicación de Flask tras cada test."""
         self.app_context.pop()
 
     def test_01_proveedor_crear_y_listar(self):

@@ -484,6 +484,16 @@ class TestIntegracionPagosPayPal(unittest.TestCase):
             self.app_context.pop()
 
     def _crear_pedido_con_pago_pendiente(self, cantidad=2, total=Decimal("45.00")):
+        """
+        Helper auxiliar de pruebas: arma un carrito real, crea el pedido descontando stock
+        y registra una fila inicial en `pagos` en estado `'pendiente'`.
+        """
+        # NOTA IMPORTANTE (desfase de tests tras migración COP -> USD):
+        # `Pago.crear_para_pedido(id_pedido, total, "USD")` se invoca aquí sin pasar `monto_usd`,
+        # dejando `monto_usd = NULL` en la tabla `pagos`. Como `capturar_pago()` en `pagos_paypal.py`
+        # ahora exige `monto_usd` no nulo (calculado por `iniciar_pago`), las pruebas que llaman a
+        # `capturar_pago` sin pasar antes por `iniciar_pago` (`test_02`, `test_04`, `test_06`, `test_07`,
+        # `test_08`, `test_12`) lanzan `ValueError("El registro de pago no tiene monto_usd...")`.
         id_var = self.variantes_disponibles[0]
         carrito = Carrito.obtener_o_crear(self.id_usuario_1)
         self.carritos_creados.append(carrito["id_carrito"])
@@ -518,6 +528,9 @@ class TestIntegracionPagosPayPal(unittest.TestCase):
         order_id_mock = f"ORDER-OK-{id_pedido}"
         mock_crear_orden.return_value = order_id_mock
 
+        # NOTA: `iniciar_pago` convierte `pedidos.total` (COP) a USD usando `Config.TASA_COP_USD`
+        # (`cop_a_usd`), por lo que si `TASA_COP_USD` es distinta de 1 (ej. 4000), `monto` enviado a
+        # `crear_orden` será el equivalente en USD y no `Decimal("58.00")` (ver `test_16` abajo).
         order_id = iniciar_pago(self.id_usuario_1, id_pedido)
         self.assertEqual(order_id, order_id_mock)
         mock_crear_orden.assert_called_once_with(
@@ -573,6 +586,9 @@ class TestIntegracionPagosPayPal(unittest.TestCase):
         }
         mock_reembolsar.return_value = {"estado": "COMPLETED", "refund_id": f"REF-MISMATCH-{id_pedido}"}
 
+        # NOTA: Actualmente `pagos_paypal.py` lanza el mensaje
+        # `"El monto capturado (...) no coincide con el total esperado en USD (...)"`
+        # en lugar del texto anterior `"no coincide con el total del pedido"`.
         with self.assertRaises(ValueError) as ctx:
             capturar_pago(self.id_usuario_1, id_pedido, order_id)
         self.assertIn("no coincide con el total del pedido", str(ctx.exception))
