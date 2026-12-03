@@ -43,22 +43,20 @@ logger = logging.getLogger(__name__)
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 # Constante del rol administrador en la tabla roles
+# NOTA: Redefine `ID_ROL_ADMIN = 2` localmente en vez de importarla desde `app.utils.decoradores`.
 ID_ROL_ADMIN = 2  # rol 'admin'
 
-# Expresiones regulares para validar precios decimales (hasta 2 decimales) y enteros no negativos
+# Expresiones regulares para rechazar notación científica, negativos o más de 2 decimales antes de convertir números
 REGEX_PRECIO = re.compile(r"^\d+(\.\d{1,2})?$")
 REGEX_ENTERO = re.compile(r"^\d+$")
 
 
 def _parsear_precio(valor_raw):
     """
-    Valida con regex `^\\d+(\\.\\d{1,2})?$` y retorna un `float > 0` o `None` si es inválido.
+    Valida y convierte un texto de precio en un número positivo con máximo 2 decimales.
 
-    Args:
-        valor_raw (Any): Valor crudo recibido desde formulario o JSON.
-
-    Returns:
-        float | None: Precio numérico positivo o `None` si falla la validación.
+    Parámetros: `valor_raw` (Any) texto numérico recibido por formulario o JSON.
+    Retorna: `float > 0` si cumple el formato, o `None` si es inválido o menor/igual a cero.
     """
     texto = (valor_raw if isinstance(valor_raw, str) else str(valor_raw or "")).strip()
     if not texto or not REGEX_PRECIO.match(texto):
@@ -71,13 +69,10 @@ def _parsear_precio(valor_raw):
 
 def _parsear_entero_no_negativo(valor_raw):
     """
-    Valida con regex `^\\d+$` y retorna un `int >= 0` o `None` si es inválido.
+    Valida y convierte un texto en entero mayor o igual a cero (`>= 0`).
 
-    Args:
-        valor_raw (Any): Valor crudo recibido desde formulario o JSON.
-
-    Returns:
-        int | None: Entero no negativo o `None` si contiene caracteres no numéricos.
+    Parámetros: `valor_raw` (Any) texto recibido por formulario o JSON.
+    Retorna: `int >= 0` si solo contiene dígitos, o `None` en caso contrario.
     """
     texto = (valor_raw if isinstance(valor_raw, str) else str(valor_raw or "")).strip()
     if not texto or not REGEX_ENTERO.match(texto):
@@ -88,17 +83,12 @@ def _parsear_entero_no_negativo(valor_raw):
 @admin_bp.before_request
 def verificar_permisos_admin():
     """
-    Hook ejecutado antes de cada petición al blueprint `admin`.
+    Protege de forma centralizada todas las rutas bajo `/admin/*` exigiendo rol Administrador.
 
-    Garantiza que únicamente los usuarios con rol `ID_ROL_ADMIN` puedan acceder
-    a cualquier ruta administrativa; de lo contrario registra advertencia y
-    redirige al catálogo público.
-
-    Returns:
-        flask.Response | None: Redirección si no es admin, o None si está autorizado.
+    Parámetros: Ninguno (evalúa `session.get("id_rol")`).
+    Retorna: Redirección al catálogo si no es administrador, o `None` si tiene permiso.
     """
-    # NOTA: Este hook protege TODAS las rutas de /admin de una sola vez;
-    # solo el rol Admin (id_rol=2) puede crear/editar/eliminar productos, usuarios, compras y cancelar con reembolso.
+    # Usar `before_request` en el blueprint evita olvidos de seguridad al crear nuevas rutas administrativas
     id_rol_session = session.get("id_rol")
     if id_rol_session != ID_ROL_ADMIN:
         logger.warning("Acceso denegado al panel de administración")
@@ -112,10 +102,10 @@ def verificar_permisos_admin():
 @admin_bp.route("/dashboard")
 def dashboard():
     """
-    Panel principal del administrador con métricas globales y los últimos 6 pedidos.
+    Muestra el tablero ejecutivo con métricas globales de ventas y los 6 pedidos más recientes.
 
-    Returns:
-        str: Plantilla HTML `admin/dashboard.html` renderizada.
+    Parámetros: Ninguno.
+    Retorna: Plantilla `admin/dashboard.html`.
     """
     metricas = Pedido.obtener_metricas_dashboard()
     ultimos_pedidos = Pedido.listar_todos()[:6]
@@ -135,10 +125,10 @@ def dashboard():
 @admin_bp.route("/productos")
 def productos():
     """
-    Lista todos los productos (activos e inactivos) para administración.
+    Lista todos los productos (activos e inactivos) con conteo de presentaciones y stock total.
 
-    Returns:
-        str: Plantilla HTML `admin/productos/index.html` renderizada.
+    Parámetros: Ninguno.
+    Retorna: Plantilla `admin/productos/index.html`.
     """
     lista_productos = Producto.listar_admin()
     return render_template("admin/productos/index.html", productos=lista_productos)
@@ -147,26 +137,22 @@ def productos():
 @admin_bp.route("/productos/nuevo", methods=["GET", "POST"])
 def nuevo_producto():
     """
-    Crea un nuevo producto junto con su variante inicial obligatoria.
+    Crea un producto junto con su primera presentación comercial obligatoria e imagen opcional.
 
-    Valida categorías (1 a 2), nombre, presentación, precio y stock antes de
-    insertar en BD, sube imagen opcional a Cloudinary y aplica rollback manual
-    eliminando el producto si falla la creación de su variante inicial.
-
-    Returns:
-        flask.Response | str: Redirección al listado o formulario HTML.
+    Parámetros Form/Files (en POST): `categorias` (1-2 IDs), `nombre_producto`, `descripcion`, `marca`,
+    `imagen_url` o `imagen_file`, `presentacion`, `precio`, `stock` y `sku`.
+    Retorna: Plantilla `admin/productos/formulario.html` (GET o error) o redirección a `admin.productos`.
     """
     categorias = Categoria.listar()
 
     if request.method == "POST":
-        # Lectura de datos principales del producto
         categorias_seleccionadas = request.form.getlist("categorias")
         nombre_producto = request.form.get("nombre_producto", "").strip()
         descripcion = request.form.get("descripcion", "").strip() or None
         marca = request.form.get("marca", "").strip() or None
         imagen_url = request.form.get("imagen_url", "").strip() or None
 
-        # Validación de categorías (mínimo 1, máximo 2)
+        # Se limita entre 1 y 2 categorías para mantener ordenada la clasificación visual en las tarjetas del catálogo
         if not categorias_seleccionadas:
             flash("Selecciona al menos una categoría", "danger")
             return render_template("admin/productos/formulario.html", producto=None, categorias=categorias)
@@ -179,8 +165,8 @@ def nuevo_producto():
             flash("El nombre del producto es obligatorio", "danger")
             return render_template("admin/productos/formulario.html", producto=None, categorias=categorias)
 
-        # Leer y validar la variante inicial ANTES de crear el producto,
-        # para no dejar productos sin variante si el precio o el stock son inválidos.
+        # Validamos la variante inicial ANTES de insertar el producto, porque en Beer House el precio y el stock
+        # viven en `variantes_producto` y un producto sin variante no podría venderse ni mostrarse en el catálogo.
         presentacion = request.form.get("presentacion", "").strip()
         precio_raw = request.form.get("precio", "").strip()
         stock_raw = request.form.get("stock", "0").strip()
@@ -202,10 +188,12 @@ def nuevo_producto():
             flash("El stock no puede ser negativo y debe contener solo números enteros", "danger")
             return render_template("admin/productos/formulario.html", producto=None, categorias=categorias)
 
-        # Manejar subida de imagen a Cloudinary si se adjuntó un archivo
+        # Las imágenes se suben a Cloudinary porque el sistema de archivos local de Render es efímero (se borra en cada deploy)
         imagen_public_id = None
         imagen_file = request.files.get("imagen_file")
 
+        # TODO: Inconsistencia con `editar_producto`: aquí no se llama antes a `validar_archivo_imagen(imagen_file)`
+        # para verificar extensión/MIME real antes de intentar subir el archivo a Cloudinary.
         if imagen_file and imagen_file.filename:
             cloudinary_result = upload_image(imagen_file, folder="beerhouse/productos")
             if cloudinary_result:
@@ -215,14 +203,12 @@ def nuevo_producto():
                 flash("Error al subir la imagen. Verifica que las credenciales de Cloudinary estén configuradas en .env", "danger")
                 return render_template("admin/productos/formulario.html", producto=None, categorias=categorias)
 
-        # Convertir IDs de categorías a enteros solo después de validar la cantidad
         try:
             lista_categorias = [int(cat) for cat in categorias_seleccionadas]
         except (ValueError, TypeError):
             flash("Categoría inválida", "danger")
             return render_template("admin/productos/formulario.html", producto=None, categorias=categorias)
 
-        # Inserta el producto base y sus categorías asociadas
         id_producto = Producto.crear(
             nombre_producto=nombre_producto,
             descripcion=descripcion,
@@ -232,7 +218,8 @@ def nuevo_producto():
             lista_categorias=lista_categorias
         )
 
-        # Crear la variante inicial; si falla, eliminar el producto para no dejarlo huérfano
+        # Compensación manual: como `Producto.crear` y `VarianteProducto.crear` abren transacciones separadas,
+        # si falla la variante (ej. SKU duplicado) borramos el producto recién creado para no dejarlo huérfano.
         try:
             VarianteProducto.crear(
                 id_producto=id_producto,
@@ -263,16 +250,10 @@ def nuevo_producto():
 @admin_bp.route("/productos/<int:id_producto>/editar", methods=["GET", "POST"])
 def editar_producto(id_producto):
     """
-    Edita los datos generales, categorías, estado e imagen de un producto existente.
+    Actualiza la información general, categorías, imagen en Cloudinary y visibilidad de un producto.
 
-    Si se carga una nueva imagen, elimina previamente la anterior de Cloudinary
-    cuando existe un `imagen_public_id`.
-
-    Args:
-        id_producto (int): Identificador del producto a editar.
-
-    Returns:
-        flask.Response | str: Redirección o formulario HTML con datos actuales.
+    Parámetros: URL `id_producto` (int); Form/Files `categorias`, `nombre_producto`, `descripcion`, `marca`, `imagen_url`, `imagen_file`, `activo`.
+    Retorna: Plantilla `admin/productos/formulario.html` (GET o error) o redirección a `admin.productos`.
     """
     producto = Producto.obtener_por_id(id_producto)
     if not producto:
@@ -301,7 +282,8 @@ def editar_producto(id_producto):
             flash("El nombre del producto es obligatorio", "danger")
             return render_template("admin/productos/formulario.html", producto=producto, categorias=categorias)
 
-        # Manejar subida de nueva imagen a Cloudinary (subir y guardar en BD antes de borrar la anterior)
+        # Primero subimos la nueva imagen y actualizamos MySQL; recién al final borramos la foto vieja en Cloudinary
+        # para no dejar el producto sin imagen si algo falla a mitad de camino.
         imagen_anterior_public_id = producto.get('imagen_public_id')
         imagen_public_id = imagen_anterior_public_id
         imagen_file = request.files.get("imagen_file")
@@ -322,7 +304,6 @@ def editar_producto(id_producto):
                 flash("Error al subir la nueva imagen. Verifica que las credenciales de Cloudinary estén configuradas en .env", "danger")
                 return render_template("admin/productos/formulario.html", producto=producto, categorias=categorias)
 
-        # Convertir a enteros solo después de validar la cantidad
         try:
             lista_categorias = [int(cat) for cat in categorias_seleccionadas]
         except (ValueError, TypeError):
@@ -340,7 +321,6 @@ def editar_producto(id_producto):
             lista_categorias=lista_categorias
         )
 
-        # Solo tras guardar en BD, borrar la imagen anterior sin interrumpir si Cloudinary falla
         if subio_nueva_imagen and imagen_anterior_public_id and imagen_anterior_public_id != imagen_public_id:
             try:
                 delete_image(imagen_anterior_public_id)
@@ -360,13 +340,10 @@ def editar_producto(id_producto):
 @admin_bp.route("/productos/<int:id_producto>/toggle", methods=["POST"])
 def toggle_producto(id_producto):
     """
-    Alterna el estado activo/inactivo de un producto en el catálogo.
+    Oculta o reactiva un producto en la tienda sin perder su historial de ventas ni compras.
 
-    Args:
-        id_producto (int): Identificador del producto.
-
-    Returns:
-        flask.Response: Redirección a `admin.productos`.
+    Parámetros: URL `id_producto` (int).
+    Retorna: Redirección a `admin.productos`.
     """
     Producto.toggle_activo(id_producto)
     flash("Estado del producto modificado", "info")
@@ -376,14 +353,12 @@ def toggle_producto(id_producto):
 @admin_bp.route("/productos/<int:id_producto>/eliminar", methods=["POST"])
 def eliminar_producto(id_producto):
     """
-    Elimina un producto si no tiene dependencias bloqueantes en pedidos/compras.
+    Borra físicamente un producto únicamente si no aparece en pedidos, compras ni carritos.
 
-    Args:
-        id_producto (int): Identificador del producto a eliminar.
-
-    Returns:
-        flask.Response: Redirección a `admin.productos`.
+    Parámetros: URL `id_producto` (int).
+    Retorna: Redirección a `admin.productos` con mensaje de éxito o advertencia de integridad.
     """
+    # Si ya tiene movimientos históricos, el modelo lanza `ValueError` sugiriendo desactivarlo en vez de borrarlo
     try:
         Producto.eliminar(id_producto)
         flash("Producto eliminado correctamente", "success")
@@ -402,14 +377,10 @@ def eliminar_producto(id_producto):
 @admin_bp.route("/productos/<int:id_producto>/variantes")
 def variantes_producto(id_producto):
     """
-    Lista y permite gestionar las variantes (presentaciones, precios y stock)
-    asociadas a un producto específico.
+    Muestra y administra las distintas presentaciones (ej. 350ml, 750ml, Six-Pack) de un producto.
 
-    Args:
-        id_producto (int): Identificador del producto padre.
-
-    Returns:
-        str: Plantilla HTML `admin/productos/variantes.html` renderizada.
+    Parámetros: URL `id_producto` (int).
+    Retorna: Plantilla `admin/productos/variantes.html` o HTTP 404 si el producto no existe.
     """
     producto = Producto.obtener_por_id(id_producto)
     if not producto:
@@ -422,15 +393,10 @@ def variantes_producto(id_producto):
 @admin_bp.route("/productos/<int:id_producto>/variantes/nueva", methods=["POST"])
 def nueva_variante(id_producto):
     """
-    Agrega una nueva variante de presentación a un producto existente.
+    Añade una nueva presentación con precio, stock y SKU propio a un producto existente.
 
-    Valida precio positivo, presentación obligatoria, stock y stock mínimo no negativos.
-
-    Args:
-        id_producto (int): Identificador del producto padre.
-
-    Returns:
-        flask.Response: Redirección a `admin.variantes_producto`.
+    Parámetros: URL `id_producto` (int); Form `presentacion`, `precio`, `stock`, `stock_minimo` y `sku`.
+    Retorna: Redirección a `admin.variantes_producto`.
     """
     presentacion = request.form.get("presentacion", "").strip()
     precio_raw = request.form.get("precio", "").strip()
@@ -468,15 +434,12 @@ def nueva_variante(id_producto):
 @admin_bp.route("/variantes/<int:id_variante>/editar", methods=["POST"])
 def editar_variante(id_variante):
     """
-    Actualiza los datos de una variante existente (presentación, precio, stock,
-    stock mínimo y SKU).
+    Modifica presentación, precio, stock, umbral de alerta (`stock_minimo`) o SKU de una variante.
 
-    Args:
-        id_variante (int): Identificador de la variante a modificar.
-
-    Returns:
-        flask.Response: Redirección a `admin.variantes_producto`.
+    Parámetros: URL `id_variante` (int); Form `id_producto`, `presentacion`, `precio`, `stock`, `stock_minimo`, `sku`.
+    Retorna: Redirección a `admin.variantes_producto`.
     """
+    # NOTA: Si `id_producto` llega vacío o ausente en el formulario, `url_for("admin.variantes_producto", id_producto=None)` lanzará `BuildError` (HTTP 500).
     id_producto = request.form.get("id_producto", type=int)
     presentacion = request.form.get("presentacion", "").strip()
     precio_raw = request.form.get("precio", "").strip()
@@ -514,14 +477,12 @@ def editar_variante(id_variante):
 @admin_bp.route("/variantes/<int:id_variante>/eliminar", methods=["POST"])
 def eliminar_variante(id_variante):
     """
-    Elimina una variante si no está referenciada en pedidos previos.
+    Elimina una presentación siempre que no sea la única del producto ni esté en pedidos/compras.
 
-    Args:
-        id_variante (int): Identificador de la variante.
-
-    Returns:
-        flask.Response: Redirección a `admin.variantes_producto`.
+    Parámetros: URL `id_variante` (int); Form `id_producto` (int).
+    Retorna: Redirección a `admin.variantes_producto`.
     """
+    # NOTA: Igual que en `editar_variante`, depende de que `id_producto` venga en el formulario para construir el `url_for` final.
     id_producto = request.form.get("id_producto", type=int)
     try:
         VarianteProducto.eliminar(id_variante)
@@ -541,11 +502,10 @@ def eliminar_variante(id_variante):
 @admin_bp.route("/inventario")
 def inventario():
     """
-    Muestra el inventario completo con alertas de stock bajo/agotado y filtros
-    por búsqueda, categoría, estado de stock y criterio de ordenación.
+    Presenta el control general de existencias con alertas de agotados/bajos y filtros combinables.
 
-    Returns:
-        str: Plantilla HTML `admin/inventario.html` renderizada.
+    Parámetros query string (opcionales): `busqueda`, `categoria`, `estado_stock`, `bajo`, `ordenar_por`.
+    Retorna: Plantilla `admin/inventario.html`.
     """
     busqueda = request.args.get("busqueda", "").strip() or None
     id_categoria = request.args.get("categoria", type=int)
@@ -582,10 +542,10 @@ def inventario():
 @admin_bp.route("/categorias")
 def categorias():
     """
-    Lista todas las categorías con el conteo de productos asociados a cada una.
+    Lista las categorías registradas mostrando cuántos productos pertenecen a cada una.
 
-    Returns:
-        str: Plantilla HTML `admin/categorias/index.html` renderizada.
+    Parámetros: Ninguno.
+    Retorna: Plantilla `admin/categorias/index.html`.
     """
     lista = Categoria.listar_con_conteo()
     return render_template("admin/categorias/index.html", categorias=lista)
@@ -594,10 +554,10 @@ def categorias():
 @admin_bp.route("/categorias/nueva", methods=["POST"])
 def nueva_categoria():
     """
-    Crea una nueva categoría de productos con imagen opcional en Cloudinary.
+    Crea una nueva categoría de catálogo con opción de subir imagen representativa a Cloudinary.
 
-    Returns:
-        flask.Response: Redirección a `admin.categorias`.
+    Parámetros Form/Files: `nombre_categoria` (str), `descripcion` (str), `imagen_url` o `imagen_file`.
+    Retorna: Redirección a `admin.categorias`.
     """
     nombre = request.form.get("nombre_categoria", "").strip()
     descripcion = request.form.get("descripcion", "").strip() or None
@@ -607,10 +567,10 @@ def nueva_categoria():
         flash("El nombre de la categoría es obligatorio", "danger")
     else:
         try:
-            # Manejar subida de imagen a Cloudinary si se adjuntó archivo
             imagen_public_id = None
             imagen_file = request.files.get("imagen_file")
 
+            # TODO: Inconsistencia con `editar_categoria`: aquí no se invoca `validar_archivo_imagen(imagen_file)` antes de subir a Cloudinary.
             if imagen_file and imagen_file.filename:
                 cloudinary_result = upload_image(imagen_file, folder="beerhouse/categorias")
                 if cloudinary_result:
@@ -623,6 +583,7 @@ def nueva_categoria():
             Categoria.crear(nombre, descripcion, imagen_url, imagen_public_id)
             flash(f"Categoría '{nombre}' creada", "success")
         except Exception:
+            # NOTA: Este `except Exception` general asume que cualquier fallo de BD se debe a nombre duplicado y no registra la traza en log.
             flash(f"Error al crear: ya existe una categoría con ese nombre", "danger")
 
     return redirect(url_for("admin.categorias"))
@@ -631,13 +592,10 @@ def nueva_categoria():
 @admin_bp.route("/categorias/<int:id_categoria>/editar", methods=["POST"])
 def editar_categoria(id_categoria):
     """
-    Actualiza el nombre, descripción e imagen (opcional en Cloudinary) de una categoría.
+    Modifica nombre, descripción o imagen de una categoría limpiando la imagen previa en Cloudinary.
 
-    Args:
-        id_categoria (int): Identificador de la categoría a editar.
-
-    Returns:
-        flask.Response: Redirección a `admin.categorias`.
+    Parámetros: URL `id_categoria` (int); Form/Files `nombre_categoria`, `descripcion`, `imagen_url`, `imagen_file`.
+    Retorna: Redirección a `admin.categorias`.
     """
     categoria = Categoria.obtener_por_id(id_categoria)
     if not categoria:
@@ -652,7 +610,7 @@ def editar_categoria(id_categoria):
         flash("El nombre de categoría es obligatorio", "danger")
     else:
         try:
-            # Manejar subida de nueva imagen a Cloudinary (subir y guardar en BD antes de borrar la anterior)
+            # Subimos la nueva foto y actualizamos BD primero antes de destruir la foto anterior en Cloudinary
             imagen_anterior_public_id = categoria.get('imagen_public_id')
             imagen_public_id = imagen_anterior_public_id
             imagen_file = request.files.get("imagen_file")
@@ -675,7 +633,6 @@ def editar_categoria(id_categoria):
 
             Categoria.actualizar(id_categoria, nombre, descripcion, imagen_url, imagen_public_id)
 
-            # Solo tras guardar en BD, borrar la imagen anterior sin interrumpir si Cloudinary falla
             if subio_nueva_imagen and imagen_anterior_public_id and imagen_anterior_public_id != imagen_public_id:
                 try:
                     delete_image(imagen_anterior_public_id)
@@ -688,6 +645,7 @@ def editar_categoria(id_categoria):
 
             flash("Categoría actualizada correctamente", "success")
         except Exception:
+            # NOTA: Igual que en `nueva_categoria`, captura cualquier excepción asumiendo colisión de nombre único sin registrar log.
             flash("Error: el nombre ya pertenece a otra categoría", "danger")
 
     return redirect(url_for("admin.categorias"))
@@ -696,14 +654,12 @@ def editar_categoria(id_categoria):
 @admin_bp.route("/categorias/<int:id_categoria>/eliminar", methods=["POST"])
 def eliminar_categoria(id_categoria):
     """
-    Elimina una categoría si no tiene productos vinculados.
+    Elimina una categoría únicamente si ningún producto la tiene asignada.
 
-    Args:
-        id_categoria (int): Identificador de la categoría.
-
-    Returns:
-        flask.Response: Redirección a `admin.categorias`.
+    Parámetros: URL `id_categoria` (int).
+    Retorna: Redirección a `admin.categorias`.
     """
+    # Impide dejar productos sin categoría en el catálogo cuando aún están asociados
     try:
         Categoria.eliminar(id_categoria)
         flash("Categoría eliminada", "info")
@@ -719,10 +675,10 @@ def eliminar_categoria(id_categoria):
 @admin_bp.route("/pedidos")
 def pedidos():
     """
-    Lista todos los pedidos del sistema con filtro opcional por estado.
+    Lista todos los pedidos del sistema permitiendo filtrar por estado logístico.
 
-    Returns:
-        str: Plantilla HTML `admin/pedidos/index.html` renderizada.
+    Parámetros query string (opcional): `estado` (str/int).
+    Retorna: Plantilla `admin/pedidos/index.html`.
     """
     filtro_estado = request.args.get("estado")
     pedidos_lista = Pedido.listar_todos(filtro_estado=filtro_estado)
@@ -739,13 +695,10 @@ def pedidos():
 @admin_bp.route("/pedidos/<int:id_pedido>")
 def detalle_pedido(id_pedido):
     """
-    Muestra el detalle completo de un pedido, sus productos y su estado de pago.
+    Muestra la ficha completa de un pedido, productos adquiridos e información de transacción PayPal.
 
-    Args:
-        id_pedido (int): Identificador del pedido.
-
-    Returns:
-        str: Plantilla HTML `admin/pedidos/detalle.html` renderizada.
+    Parámetros: URL `id_pedido` (int).
+    Retorna: Plantilla `admin/pedidos/detalle.html` o HTTP 404 si no existe.
     """
     pedido = Pedido.obtener_por_id(id_pedido)
     if not pedido:
@@ -767,35 +720,27 @@ def detalle_pedido(id_pedido):
 @admin_bp.route("/pedidos/<int:id_pedido>/estado", methods=["POST"])
 def cambiar_estado_pedido(id_pedido):
     """
-    Cambia el estado de un pedido desde el panel administrativo.
+    Actualiza el estado de un pedido; si se cancela y tenía cobro PayPal completado, tramita reembolso automático.
 
-    Si el nuevo estado es `ESTADO_CANCELADO`:
-    - Cuando existe un pago PayPal completado, ejecuta `cancelar_pedido_con_reembolso`
-      (reembolso en PayPal + cancelación + liberación de stock).
-    - Cuando el pago PayPal está pendiente, cancela el pedido y marca el pago como cancelado.
-    Para otros estados, actualiza el estado y envía correo de notificación al cliente.
-
-    Args:
-        id_pedido (int): Identificador del pedido.
-
-    Returns:
-        flask.Response: Redirección segura a `next` o al listado de pedidos.
+    Parámetros: URL `id_pedido` (int); Form `id_estado` (int) y `next` (str, opcional).
+    Retorna: Redirección segura a `next` o a `admin.pedidos`.
     """
     from app.utils.validaciones import ruta_segura
     id_estado = request.form.get("id_estado", type=int)
     default_url = url_for("admin.pedidos")
-    # Valida que la URL de retorno sea interna (previene Open Redirect)
+    # Previene ataques Open Redirect validando que `next` apunte a una ruta interna
     next_url = ruta_segura(request.form.get("next"), fallback=default_url)
 
     if id_estado:
         try:
-            # Obtener información del pedido antes de actualizar
             pedido = Pedido.obtener_por_id(id_pedido)
             if not pedido:
                 flash("Pedido no encontrado", "danger")
                 return redirect(next_url)
 
-            # Si el admin va a cancelar el pedido, gestionar reembolso o cancelación de pago si aplica
+            # Solo el Administrador puede cancelar pedidos porque si el pago ya fue capturado en PayPal,
+            # primero se debe reembolsar el dinero vía API de PayPal antes de cancelar y devolver stock;
+            # si el reembolso falla, NO se cancela el pedido para no dejar al cliente sin pedido ni dinero.
             if id_estado == ESTADO_CANCELADO:
                 pago = Pago.obtener_por_pedido(id_pedido)
                 if pago and pago.get("estado") == ESTADO_PAGO_COMPLETADO:
@@ -818,7 +763,7 @@ def cambiar_estado_pedido(id_pedido):
 
             Pedido.actualizar_estado(id_pedido, id_estado)
 
-            # Notifica al cliente por correo sin interrumpir la operación si falla el SMTP
+            # El fallo de correo SMTP no debe abortar el cambio de estado ya aplicado en BD
             try:
                 usuario = Usuario.obtener_por_id(pedido['id_usuario'])
                 send_order_status_update_email(
@@ -845,10 +790,10 @@ def cambiar_estado_pedido(id_pedido):
 @admin_bp.route("/usuarios")
 def usuarios():
     """
-    Lista todos los usuarios registrados y los roles disponibles en el sistema.
+    Lista todas las cuentas registradas junto con el catálogo de roles del sistema.
 
-    Returns:
-        str: Plantilla HTML `admin/usuarios/index.html` renderizada.
+    Parámetros: Ninguno.
+    Retorna: Plantilla `admin/usuarios/index.html`.
     """
     lista = Usuario.listar_todos()
     roles = Usuario.obtener_roles()
@@ -858,14 +803,13 @@ def usuarios():
 @admin_bp.route("/usuarios/<int:id_usuario>/rol", methods=["POST"])
 def cambiar_rol_usuario(id_usuario):
     """
-    Asigna un nuevo rol a un usuario específico.
+    Cambia el perfil de permisos (Cliente, Administrador o Trabajador) de un usuario.
 
-    Args:
-        id_usuario (int): Identificador del usuario a modificar.
-
-    Returns:
-        flask.Response: Redirección a `admin.usuarios`.
+    Parámetros: URL `id_usuario` (int); Form `id_rol` (int).
+    Retorna: Redirección a `admin.usuarios`.
     """
+    # TODO: A diferencia de `toggle_usuario`, aquí no se impide `id_usuario == session.get("id_usuario")`,
+    # por lo que un administrador podría quitarse su propio rol por accidente y perder acceso al panel.
     id_rol = request.form.get("id_rol", type=int)
     if id_rol:
         Usuario.actualizar_rol(id_usuario, id_rol)
@@ -877,15 +821,12 @@ def cambiar_rol_usuario(id_usuario):
 @admin_bp.route("/usuarios/<int:id_usuario>/toggle", methods=["POST"])
 def toggle_usuario(id_usuario):
     """
-    Activa o desactiva la cuenta de un usuario, impidiendo que el administrador
-    se desactive a sí mismo.
+    Activa o bloquea el inicio de sesión de un usuario sin borrar su historial de pedidos.
 
-    Args:
-        id_usuario (int): Identificador del usuario.
-
-    Returns:
-        flask.Response: Redirección a `admin.usuarios`.
+    Parámetros: URL `id_usuario` (int).
+    Retorna: Redirección a `admin.usuarios`.
     """
+    # Evita que el administrador en sesión bloquee su propia cuenta y deje el sistema sin administración
     if id_usuario == session.get("id_usuario"):
         flash("No puedes desactivar tu propia cuenta de administrador", "warning")
     else:
@@ -901,10 +842,10 @@ def toggle_usuario(id_usuario):
 @admin_bp.route("/mi-cuenta")
 def mi_cuenta():
     """
-    Página de perfil personal del administrador autenticado.
+    Muestra el formulario de datos personales del administrador autenticado.
 
-    Returns:
-        flask.Response | str: Redirección o plantilla `admin/mi_cuenta.html`.
+    Parámetros: Ninguno.
+    Retorna: Plantilla `admin/mi_cuenta.html` o redirección si falta sesión.
     """
     id_usuario = session.get("id_usuario")
     if not id_usuario:
@@ -921,11 +862,10 @@ def mi_cuenta():
 @admin_bp.route("/mi-cuenta/editar", methods=["POST"])
 def editar_mi_cuenta():
     """
-    Edita el perfil del administrador actual (datos básicos, teléfono colombiano
-    opcional, correo único y cambio de contraseña previa verificación de la actual).
+    Actualiza nombre, apellido, teléfono, correo y opcionalmente contraseña del administrador.
 
-    Returns:
-        flask.Response: Redirección a `admin.mi_cuenta`.
+    Parámetros Form: `nombre`, `apellido`, `telefono`, `email`, `contraseña_actual` y `contraseña_nueva`.
+    Retorna: Redirección a `admin.mi_cuenta`.
     """
     from app.utils.validaciones import (
         validar_telefono_colombiano,
@@ -961,7 +901,6 @@ def editar_mi_cuenta():
         flash("Ingresa un correo electrónico válido", "danger")
         return redirect(url_for("admin.mi_cuenta"))
 
-    # Validación de celular colombiano
     if telefono_raw:
         valido_tel, msg_tel, tel_normalizado = validar_telefono_colombiano(telefono_raw)
         if not valido_tel:
@@ -971,7 +910,7 @@ def editar_mi_cuenta():
     else:
         telefono = None
     
-    # Si se quiere cambiar la contraseña, valida la nueva y verifica la actual
+    # Requiere validar la contraseña actual para impedir secuestro de cuenta si la sesión quedó abierta
     if contraseña_nueva:
         valido_pass, msg_pass = validar_password(contraseña_nueva)
         if not valido_pass:
@@ -982,7 +921,6 @@ def editar_mi_cuenta():
             flash("Debes ingresar tu contraseña actual para cambiarla", "danger")
             return redirect(url_for("admin.mi_cuenta"))
         
-        # Verificar contraseña actual
         usuario = Usuario.obtener_por_id(id_usuario)
         if not Usuario.verificar_contraseña(contraseña_actual, usuario['password_hash']):
             flash("La contraseña actual es incorrecta", "danger")
@@ -994,6 +932,7 @@ def editar_mi_cuenta():
             flash("Ese correo electrónico ya está registrado por otro usuario", "danger")
             return redirect(url_for("admin.mi_cuenta"))
 
+        # TODO: Igual que en `trabajador.editar_mi_cuenta`, al cambiar `nombre` en BD no se refresca `session["nombre"]`.
         if contraseña_nueva:
             Usuario.actualizar(
                 id_usuario=id_usuario,
@@ -1030,10 +969,10 @@ def editar_mi_cuenta():
 @admin_bp.route("/ofertas")
 def ofertas():
     """
-    Lista todas las ofertas registradas (activas, programadas o vencidas).
+    Lista todas las ofertas promocionales (vigentes, futuras, inactivas o expiradas).
 
-    Returns:
-        str: Plantilla HTML `admin/ofertas/index.html` renderizada.
+    Parámetros: Ninguno.
+    Retorna: Plantilla `admin/ofertas/index.html`.
     """
     lista_ofertas = Oferta.listar_todas()
     return render_template("admin/ofertas/index.html", ofertas=lista_ofertas)
@@ -1041,15 +980,10 @@ def ofertas():
 
 def _validar_datos_oferta(form_data, oferta_existente=None):
     """
-    Valida y normaliza los campos del formulario de ofertas (crear/editar).
+    Valida producto, descuento (0.01–100%), vigencia temporal y recalcula el precio final en servidor.
 
-    Ignora cualquier `precio_oferta` enviado por el cliente y lo calcula en el
-    servidor a partir del precio de la variante en BD y `descuento_porcentaje`
-    con `Decimal` y `ROUND_HALF_UP`.
-
-    Returns:
-        tuple[dict | None, str | None]: `(datos_limpios, None)` si es válido,
-            o `(None, mensaje_error)` si falla alguna validación.
+    Parámetros: `form_data` (ImmutableMultiDict) campos del formulario; `oferta_existente` (dict | None) en edición.
+    Retorna: Tupla `(datos_validados: dict | None, mensaje_error: str | None)`.
     """
     id_producto = form_data.get("id_producto", type=int)
     id_variante = form_data.get("id_variante", type=int) or None
@@ -1065,6 +999,7 @@ def _validar_datos_oferta(form_data, oferta_existente=None):
     if not descuento_raw:
         return None, "El porcentaje de descuento debe ser un número válido entre 0.01 y 100"
 
+    # Se usa `Decimal` con `ROUND_HALF_UP` en lugar de `float` para evitar errores de redondeo en dinero
     try:
         descuento_dec = Decimal(descuento_raw)
     except InvalidOperation:
@@ -1075,6 +1010,7 @@ def _validar_datos_oferta(form_data, oferta_existente=None):
 
     descuento_dec = descuento_dec.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
+    # El servidor ignora cualquier `precio_oferta` enviado desde el navegador y lo calcula con el precio real en BD
     precio_oferta = None
     variantes = None
     if id_variante:
@@ -1085,6 +1021,7 @@ def _validar_datos_oferta(form_data, oferta_existente=None):
     elif oferta_existente is not None:
         if oferta_existente.get("id_variante") and int(id_producto) != int(oferta_existente["id_producto"]):
             return None, "No puedes cambiar el producto de una oferta asociada a una variante de otro producto"
+        # NOTA: Si se edita una oferta sin `id_variante` cambiando `descuento_porcentaje`, aquí conserva `precio_actual` en vez de recalcularlo.
         precio_actual = oferta_existente.get("precio_oferta")
         precio_oferta = Decimal(str(precio_actual)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if precio_actual is not None else Decimal("0.00")
     else:
@@ -1092,7 +1029,6 @@ def _validar_datos_oferta(form_data, oferta_existente=None):
         if not variantes:
             return None, "El producto no tiene presentaciones con precio"
 
-    # Parsear y validar fechas de vigencia
     fecha_inicio = None
     if fecha_inicio_raw:
         try:
@@ -1112,7 +1048,7 @@ def _validar_datos_oferta(form_data, oferta_existente=None):
         if fecha_inicio is not None and fecha_fin <= fecha_inicio:
             return None, "La fecha de fin debe ser posterior a la fecha de inicio"
 
-        # En edición: si la oferta ya estaba vencida y no se cambió fecha_fin, no bloquear otros campos
+        # Si el admin edita solo el título de una oferta histórica ya vencida, permitimos guardar sin obligar a cambiar `fecha_fin`
         fecha_fin_original = oferta_existente.get("fecha_fin") if oferta_existente else None
         ya_vencida = bool(fecha_fin_original and fecha_fin_original <= ahora)
         misma_fecha_fin = bool(
@@ -1137,11 +1073,10 @@ def _validar_datos_oferta(form_data, oferta_existente=None):
 @admin_bp.route("/ofertas/nueva", methods=["GET", "POST"])
 def nueva_oferta():
     """
-    Crea una nueva oferta promocional asociada a una variante o a todas las variantes
-    del producto, calculando el precio de oferta en servidor a partir del descuento.
+    Registra una promoción para una variante puntual o para todas las presentaciones de un producto.
 
-    Returns:
-        flask.Response | str: Redirección o formulario HTML de oferta.
+    Parámetros Form (en POST): `id_producto`, `id_variante` (opcional), `descuento_porcentaje`, `titulo`, `descripcion`, `fecha_inicio`, `fecha_fin`.
+    Retorna: Plantilla `admin/ofertas/formulario.html` (GET o error) o redirección a `admin.ofertas`.
     """
     productos = Producto.listar_admin()
     
@@ -1152,6 +1087,7 @@ def nueva_oferta():
             return render_template("admin/ofertas/formulario.html", oferta=None, productos=productos, form_data=request.form)
 
         try:
+            # Si no eligió una presentación específica, genera una oferta individual por cada variante del producto
             if datos["id_variante"]:
                 Oferta.crear(
                     datos["id_producto"],
@@ -1190,13 +1126,10 @@ def nueva_oferta():
 @admin_bp.route("/ofertas/<int:id_oferta>/editar", methods=["GET", "POST"])
 def editar_oferta(id_oferta):
     """
-    Edita los parámetros y vigencia de una oferta existente.
+    Edita porcentaje de descuento, textos, estado activo y fechas de vigencia de una oferta.
 
-    Args:
-        id_oferta (int): Identificador de la oferta.
-
-    Returns:
-        flask.Response | str: Redirección o formulario HTML de oferta.
+    Parámetros: URL `id_oferta` (int); Form campos de oferta más checkbox `activa`.
+    Retorna: Plantilla `admin/ofertas/formulario.html` (GET o error) o redirección a `admin.ofertas`.
     """
     oferta = Oferta.obtener_por_id(id_oferta)
     if not oferta:
@@ -1240,13 +1173,10 @@ def editar_oferta(id_oferta):
 @admin_bp.route("/ofertas/<int:id_oferta>/toggle", methods=["POST"])
 def toggle_oferta(id_oferta):
     """
-    Activa o desactiva una oferta promocional.
+    Pausa o reactiva manualmente una promoción sin alterar sus fechas programadas.
 
-    Args:
-        id_oferta (int): Identificador de la oferta.
-
-    Returns:
-        flask.Response: Redirección a `admin.ofertas`.
+    Parámetros: URL `id_oferta` (int).
+    Retorna: Redirección a `admin.ofertas`.
     """
     Oferta.toggle_activa(id_oferta)
     flash("Estado de la oferta modificado", "info")
@@ -1256,13 +1186,10 @@ def toggle_oferta(id_oferta):
 @admin_bp.route("/ofertas/<int:id_oferta>/eliminar", methods=["POST"])
 def eliminar_oferta(id_oferta):
     """
-    Elimina una oferta promocional de la base de datos.
+    Elimina definitivamente una oferta promocional de la base de datos.
 
-    Args:
-        id_oferta (int): Identificador de la oferta.
-
-    Returns:
-        flask.Response: Redirección a `admin.ofertas`.
+    Parámetros: URL `id_oferta` (int).
+    Retorna: Redirección a `admin.ofertas`.
     """
     try:
         Oferta.eliminar(id_oferta)
@@ -1273,18 +1200,14 @@ def eliminar_oferta(id_oferta):
     return redirect(url_for("admin.ofertas"))
 
 
-# API interna para cargar dinámicamente variantes de un producto en el formulario de ofertas
+# Endpoint interno consumido por JavaScript en el formulario de ofertas al cambiar el producto seleccionado
 @admin_bp.route("/api/productos/<int:id_producto>/variantes")
 def api_variantes_producto(id_producto):
     """
-    API JSON para obtener las variantes de un producto (usado por el selector
-    dinámico del formulario de ofertas).
+    Devuelve en JSON las presentaciones y precios de un producto para poblar selectores dinámicos.
 
-    Args:
-        id_producto (int): Identificador del producto.
-
-    Returns:
-        flask.Response: Lista JSON de variantes con id, presentación y precio.
+    Parámetros: URL `id_producto` (int).
+    Retorna: Arreglo JSON `[{"id_variante", "presentacion", "precio"}, ...]`.
     """
     variantes = VarianteProducto.listar_por_producto(id_producto)
     return jsonify([{
@@ -1300,10 +1223,10 @@ def api_variantes_producto(id_producto):
 @admin_bp.route("/compras")
 def compras():
     """
-    Historial de compras a proveedores con métricas generales de inversión.
+    Muestra el historial de entradas de mercancía a bodega y el total invertido en proveedores.
 
-    Returns:
-        str: Plantilla HTML `admin/compras/index.html` renderizada.
+    Parámetros: Ninguno.
+    Retorna: Plantilla `admin/compras/index.html`.
     """
     lista_compras = Compra.listar_todas()
     metricas = Compra.obtener_metricas()
@@ -1313,21 +1236,15 @@ def compras():
 @admin_bp.route("/compras/nueva", methods=["GET", "POST"])
 def nueva_compra():
     """
-    Registra una nueva compra a un proveedor con uno o varios productos/variantes.
+    Registra una factura de compra a proveedor e incrementa de forma atómica el stock de cada variante.
 
-    - GET: carga proveedores activos y el catálogo de variantes activas para
-      el selector dinámico del formulario.
-    - POST: acepta tanto JSON como formulario HTML tradicional (`id_variante[]`,
-      `cantidad[]`, `precio_unitario[]`), valida cantidades enteras > 0 y precios > 0,
-      y ejecuta `Compra.crear_con_transaccion` incrementando el stock automáticamente.
-
-    Returns:
-        flask.Response | tuple[flask.Response, int] | str: Respuesta JSON, redirección
-            al detalle de la compra o plantilla HTML del formulario.
+    Parámetros Body JSON o Form (en POST): `id_proveedor`, `fecha_compra` (opcional) y líneas con `id_variante`, `cantidad` y `precio_unitario`.
+    Retorna: Plantilla `admin/compras/formulario.html` (GET), JSON si fue AJAX o redirección a `admin.detalle_compra`.
     """
     proveedores = Proveedor.listar(activos_solo=True)
 
-    # Catálogo de variantes activas con stock actual, presentación y categoría
+    # TODO: Como un producto puede tener hasta 2 categorías en `productos_categorias`, este `LEFT JOIN` sin `GROUP BY`
+    # duplica en `variantes_catalogo` aquellas variantes cuyo producto pertenece a 2 categorías.
     conn = get_connection()
     cursor = None
     try:
@@ -1354,7 +1271,7 @@ def nueva_compra():
             flash("Sesión no válida para registrar compras", "danger")
             return redirect(url_for("auth.login"))
 
-        # Determinar si es petición JSON (AJAX) o formulario tradicional HTML
+        # Soporta envío dinámico por `fetch` (JSON) y envío clásico de arreglos HTML (`id_variante[]`)
         if request.is_json:
             data = request.get_json()
             id_proveedor = data.get("id_proveedor")
@@ -1364,7 +1281,6 @@ def nueva_compra():
             id_proveedor = request.form.get("id_proveedor", type=int)
             fecha_compra = request.form.get("fecha_compra")
 
-            # Soporta nombres de campos con o sin corchetes `[]`
             variantes_ids = request.form.getlist("id_variante[]") or request.form.getlist("id_variante")
             cantidades = request.form.getlist("cantidad[]") or request.form.getlist("cantidad")
             precios = request.form.getlist("precio_unitario[]") or request.form.getlist("precio_unitario")
@@ -1380,11 +1296,9 @@ def nueva_compra():
 
             logger.debug("Recibidos %s items en el formulario de nueva compra", len(raw_items))
 
-        # Si no se especificó fecha, usar fecha/hora actual automáticamente
         if not fecha_compra:
             fecha_compra = datetime.now()
 
-        # Valida cada línea de compra y ejecuta la transacción en base de datos
         try:
             items_validados = []
             for idx, item in enumerate(raw_items, start=1):
@@ -1400,7 +1314,7 @@ def nueva_compra():
                     "precio_unitario": precio_val
                 })
 
-            # Registra cabecera, detalles y suma las cantidades al stock de cada variante
+            # Se usa transacción única para que si falla cualquier fila, no se sume stock parcial en bodega
             id_compra = Compra.crear_con_transaccion(
                 id_proveedor=id_proveedor,
                 id_usuario=id_usuario,
@@ -1433,13 +1347,10 @@ def nueva_compra():
 @admin_bp.route("/compras/<int:id_compra>")
 def detalle_compra(id_compra):
     """
-    Muestra el detalle completo (cabecera y líneas) de una compra registrada.
+    Muestra el comprobante interno de una compra a proveedor con sus cantidades y costos unitarios.
 
-    Args:
-        id_compra (int): Identificador de la compra.
-
-    Returns:
-        flask.Response | str: Redirección si no existe, o plantilla de detalle.
+    Parámetros: URL `id_compra` (int).
+    Retorna: Plantilla `admin/compras/detalle.html` o redirección si no existe.
     """
     compra = Compra.obtener_por_id(id_compra)
     if not compra:
@@ -1456,10 +1367,10 @@ def detalle_compra(id_compra):
 @admin_bp.route("/proveedores", methods=["GET"])
 def proveedores():
     """
-    Listado y gestión integral de proveedores con búsqueda y conteos de estado.
+    Lista y filtra proveedores calculando indicadores de activos e inactivos.
 
-    Returns:
-        str: Plantilla HTML `admin/proveedores/index.html` renderizada.
+    Parámetros query string (opcional): `busqueda` (str).
+    Retorna: Plantilla `admin/proveedores/index.html`.
     """
     busqueda = request.args.get("busqueda", "").strip() or None
     lista_proveedores = Proveedor.listar(activos_solo=False, busqueda=busqueda)
@@ -1481,14 +1392,15 @@ def proveedores():
 @admin_bp.route("/proveedores/nuevo", methods=["POST"])
 def nuevo_proveedor():
     """
-    Registra un nuevo proveedor en la base de datos.
+    Da de alta un proveedor nuevo desde el módulo de proveedores.
 
-    Returns:
-        flask.Response: Redirección a `admin.proveedores`.
+    Parámetros Form: `nombre` (str, obligatorio) e `identificacion` (str, NIT/RUT opcional).
+    Retorna: Redirección a `admin.proveedores`.
     """
     nombre = request.form.get("nombre", "").strip()
     identificacion = request.form.get("identificacion", "").strip() or None
 
+    # TODO: Inconsistencia con `api_crear_proveedor_rapido`: aquí (y en `editar_proveedor`) no se valida `validar_nombre_comercial(nombre)`.
     if not nombre:
         flash("El nombre del proveedor es obligatorio.", "danger")
     else:
@@ -1504,14 +1416,10 @@ def nuevo_proveedor():
 @admin_bp.route("/proveedores/<int:id_proveedor>/editar", methods=["GET", "POST"])
 def editar_proveedor(id_proveedor):
     """
-    Edita los datos de un proveedor, gestiona su estado activo/inactivo y
-    muestra las últimas 10 compras asociadas a él.
+    Edita nombre, NIT/identificación y estado de un proveedor mostrando sus últimas 10 compras.
 
-    Args:
-        id_proveedor (int): Identificador del proveedor.
-
-    Returns:
-        flask.Response | str: Redirección o plantilla `admin/proveedores/editar.html`.
+    Parámetros: URL `id_proveedor` (int); Form (en POST) `nombre`, `identificacion` y `activo`.
+    Retorna: Plantilla `admin/proveedores/editar.html` o redirección a `admin.proveedores`.
     """
     proveedor = Proveedor.obtener_por_id(id_proveedor)
     if not proveedor:
@@ -1533,7 +1441,7 @@ def editar_proveedor(id_proveedor):
             except Exception as e:
                 flash(f"Error al actualizar proveedor: {str(e)}", "danger")
 
-    # Obtener historial de las últimas 10 compras asociadas a este proveedor
+    # Se muestran las últimas 10 compras en la misma vista para dar contexto antes de desactivar o editar al proveedor
     conn = get_connection()
     cursor = None
     try:
@@ -1565,13 +1473,10 @@ def editar_proveedor(id_proveedor):
 @admin_bp.route("/proveedores/<int:id_proveedor>/toggle", methods=["POST"])
 def toggle_proveedor(id_proveedor):
     """
-    Activa o desactiva un proveedor en el sistema.
+    Alterna el estado activo/inactivo de un proveedor para ocultarlo en nuevas compras sin borrar historial.
 
-    Args:
-        id_proveedor (int): Identificador del proveedor.
-
-    Returns:
-        flask.Response: Redirección a `admin.proveedores`.
+    Parámetros: URL `id_proveedor` (int).
+    Retorna: Redirección a `admin.proveedores`.
     """
     try:
         Proveedor.toggle_activo(id_proveedor)
@@ -1585,14 +1490,10 @@ def toggle_proveedor(id_proveedor):
 @admin_bp.route("/proveedores/<int:id_proveedor>/eliminar", methods=["GET", "POST"])
 def eliminar_proveedor(id_proveedor):
     """
-    Muestra la confirmación (GET) o ejecuta la eliminación (POST) de un proveedor
-    siempre que no tenga compras históricas asociadas.
+    Pide confirmación (GET) y elimina un proveedor (POST) solo si no registra compras previas.
 
-    Args:
-        id_proveedor (int): Identificador del proveedor.
-
-    Returns:
-        flask.Response | str: Redirección o plantilla de confirmación.
+    Parámetros: URL `id_proveedor` (int).
+    Retorna: Plantilla `admin/proveedores/eliminar.html` (GET) o redirección (POST).
     """
     proveedor = Proveedor.obtener_por_id(id_proveedor)
     if not proveedor:
@@ -1600,6 +1501,7 @@ def eliminar_proveedor(id_proveedor):
         return redirect(url_for("admin.proveedores"))
 
     if request.method == "POST":
+        # Si ya tiene facturas de compra ligadas, el modelo lanza `ValueError` para cuidar la trazabilidad contable
         try:
             Proveedor.eliminar(id_proveedor)
             flash(f"Proveedor '{proveedor['nombre']}' eliminado correctamente del sistema.", "info")
@@ -1618,12 +1520,10 @@ def eliminar_proveedor(id_proveedor):
 @admin_bp.route("/api/proveedores/rapido", methods=["POST"])
 def api_crear_proveedor_rapido():
     """
-    API JSON para registrar un proveedor rápido desde el formulario de compras vía modal.
+    Crea un proveedor desde el modal emergente de Nueva Compra sin abandonar ni perder la factura en curso.
 
-    Valida obligatoriedad y caracteres permitidos mediante `validar_nombre_comercial`.
-
-    Returns:
-        tuple[flask.Response, int] | flask.Response: JSON con los datos del nuevo proveedor o error.
+    Parámetros Body JSON o Form: `nombre` (str) e `identificacion` (str, opcional).
+    Retorna: JSON con `id_proveedor` creado (200) o mensaje de validación/error (400/500).
     """
     from app.utils.validaciones import validar_nombre_comercial
 
@@ -1634,7 +1534,6 @@ def api_crear_proveedor_rapido():
     if not nombre:
         return jsonify({"success": False, "error": "El nombre del proveedor es obligatorio"}), 400
 
-    # Validar que el nombre comercial cumpla las reglas permitidas
     nombre_valido, error_msg = validar_nombre_comercial(nombre)
     if not nombre_valido:
         return jsonify({"success": False, "error": error_msg}), 400
@@ -1654,19 +1553,17 @@ def api_crear_proveedor_rapido():
 # =========================================================
 # REPORTES Y EXPORTACIÓN CSV
 # =========================================================
-# Tipos de reporte permitidos para descarga en CSV
+# Lista blanca de reportes válidos para descarga evitando rutas arbitrarias
 TIPOS_EXPORTACION_VALIDOS = ("ventas", "productos", "inventario", "compras")
 
 
 @admin_bp.route("/reportes")
 def reportes():
     """
-    Módulo de reportes administrativos con filtros de rango de fechas y gráficas:
-    resumen de ventas, serie temporal, top productos, inventario crítico,
-    valoración de inventario y comparativa compras vs ventas.
+    Genera el panel gerencial de analítica: ventas por período, top productos, inventario y compras vs ventas.
 
-    Returns:
-        str: Plantilla HTML `admin/reportes.html` renderizada.
+    Parámetros query string (opcionales): `desde` (AAAA-MM-DD) y `hasta` (AAAA-MM-DD).
+    Retorna: Plantilla `admin/reportes.html`.
     """
     desde_str = request.args.get("desde")
     hasta_str = request.args.get("hasta")
@@ -1675,7 +1572,7 @@ def reportes():
     if error:
         flash(error, "warning")
 
-    # Elige automáticamente agrupación por día, semana o mes según la amplitud del rango
+    # Ajusta automáticamente la granularidad del gráfico (día/semana/mes) para que no se sature en rangos largos
     agrupar = elegir_agrupacion(desde, hasta)
     resumen = Reporte.resumen_ventas(desde, hasta)
     ventas_periodo = Reporte.ventas_por_periodo(desde, hasta, agrupar)
@@ -1701,14 +1598,10 @@ def reportes():
 @admin_bp.route("/reportes/exportar/<tipo>")
 def exportar_reporte(tipo):
     """
-    Exporta una sección de reportes en formato CSV (UTF-8 con BOM y separador `;`
-    para compatibilidad directa con Excel en español).
+    Descarga como archivo `.csv` cualquiera de los reportes gerenciales filtrados por fecha.
 
-    Args:
-        tipo (str): Tipo de reporte (`ventas`, `productos`, `inventario` o `compras`).
-
-    Returns:
-        flask.Response: Respuesta HTTP con cabecera `Content-Disposition: attachment`.
+    Parámetros: URL `tipo` (`ventas`, `productos`, `inventario` o `compras`); Query `desde` y `hasta`.
+    Retorna: Descarga HTTP `text/csv` con codificación `utf-8-sig` o HTTP 404 si `tipo` no es válido.
     """
     if tipo not in TIPOS_EXPORTACION_VALIDOS:
         abort(404)
@@ -1717,7 +1610,6 @@ def exportar_reporte(tipo):
     hasta_str = request.args.get("hasta")
     desde, hasta, _ = parsear_rango_fechas(desde_str, hasta_str)
 
-    # Construye encabezados y filas según la sección solicitada
     if tipo == "ventas":
         agrupar = elegir_agrupacion(desde, hasta)
         datos = Reporte.ventas_por_periodo(desde, hasta, agrupar)
@@ -1746,7 +1638,7 @@ def exportar_reporte(tipo):
             datos["num_compras"]
         ]]
 
-    # Codifica con UTF-8 BOM para que Excel reconozca tildes y eñes correctamente
+    # `utf-8-sig` antepone el BOM para que Microsoft Excel en Windows abra tildes y 'ñ' sin caracteres rotos
     contenido_csv = generar_csv(encabezados, filas).encode("utf-8-sig")
     nombre_archivo = f"beerhouse_{tipo}_{desde.isoformat()}_{hasta.isoformat()}.csv"
 

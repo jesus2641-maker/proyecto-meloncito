@@ -28,23 +28,14 @@ DURACION_COOKIE_MAYOR_EDAD = 30 * 24 * 60 * 60
 
 def marcar_mayor_edad(respuesta):
     """
-    Agrega la cookie de mayoría de edad a una respuesta HTTP (redirect, render, etc.)
-    y la devuelve lista para enviarse al navegador.
+    Adjunta la cookie de confirmación de mayoría de edad (18+) a una respuesta HTTP.
 
-    Se utiliza tanto cuando el usuario confirma su edad manualmente como cuando
-    completa un registro exitoso en la plataforma.
-
-    Args:
-        respuesta (flask.Response): Objeto de respuesta HTTP de Flask al que se le
-            adjuntará la cookie de verificación.
-
-    Returns:
-        flask.Response: El mismo objeto de respuesta con la cabecera Set-Cookie configurada.
+    Parámetros: `respuesta` (flask.Response) respuesta de redirección o vista.
+    Retorna: El mismo `flask.Response` con la cookie `mayor_edad=1` por 30 días.
     """
-    # Configura la cookie con atributos de seguridad:
-    # - httponly=True: impide el acceso desde JavaScript (mitiga XSS).
-    # - samesite="Lax": protege contra CSRF manteniendo navegación normal desde enlaces externos.
-    # - secure: solo envía la cookie por HTTPS si la configuración de la app así lo exige.
+    # Se usa cookie (y no `session`) para recordar la confirmación 30 días en visitantes sin cuenta;
+    # NOTA: La cookie guarda "1" sin firma criptográfica (es declarativa para navegación), mientras que
+    # para comprar se exige cuenta registrada donde sí se valida `fecha_nacimiento` en servidor.
     respuesta.set_cookie(
         COOKIE_MAYOR_EDAD,
         "1",
@@ -59,37 +50,28 @@ def marcar_mayor_edad(respuesta):
 @edad_bp.route("/verificar-edad", methods=["GET", "POST"])
 def verificar_edad():
     """
-    Pantalla donde el visitante confirma si es mayor o menor de edad.
+    Muestra y procesa el filtro legal de mayoría de edad (Ley 124 de 1994 en Colombia).
 
-    - En peticiones GET: muestra el formulario de verificación recordando la URL
-      original (`next`) a la que el visitante intentaba acceder.
-    - En peticiones POST: procesa la elección del usuario ("mayor" o "menor"),
-      establece la cookie si corresponde y redirige al destino seguro o a la
-      página de acceso restringido.
-
-    Returns:
-        flask.Response | str: Redirección HTTP (POST) o HTML renderizado (GET).
+    Parámetros:
+      - Query/Form `next` (str, opcional): ruta interna a la que iba el visitante.
+      - Form `respuesta` (str, en POST): `"mayor"` o `"menor"`.
+    Retorna: Plantilla `edad/verificar_edad.html` (GET) o redirección al destino / restricción (POST).
     """
     if request.method == "POST":
-        # Obtiene la ruta de retorno desde el formulario o query string y valida que sea interna
+        # `ruta_segura` impide ataques Open Redirect si alguien altera `next` con un dominio externo
         destino = ruta_segura(request.form.get("next") or request.args.get("next"))
-        # Lee el valor del botón/opción seleccionado por el visitante
         eleccion = request.form.get("respuesta")
 
-        # Si el visitante confirma ser mayor de edad, guarda la cookie y redirige al destino
         if eleccion == "mayor":
             return marcar_mayor_edad(redirect(destino))
 
-        # Si indica ser menor de edad, lo envía a la pantalla informativa de restricción
         if eleccion == "menor":
             return redirect(url_for("edad.acceso_restringido"))
 
-        # Respuesta desconocida o manipulada: volver a mostrar la pantalla conservando `next`
+        # Si el POST llega vacío o manipulado, recarga el filtro conservando la ruta original `next`
         return redirect(url_for("edad.verificar_edad", next=destino))
 
-    # Petición GET: valida la ruta de destino recibida por parámetro URL (por defecto "/")
     destino = ruta_segura(request.args.get("next"))
-    # Renderiza la plantilla de verificación pasando el destino y la edad mínima legal
     return render_template(
         "edad/verificar_edad.html",
         destino=destino,
@@ -100,11 +82,9 @@ def verificar_edad():
 @edad_bp.route("/acceso-restringido")
 def acceso_restringido():
     """
-    Página informativa que indica que el sitio es exclusivo para mayores de edad.
+    Muestra aviso legal bloqueando la entrada cuando el visitante declara ser menor de 18 años.
 
-    No incluye botones de entrada ni establece la cookie de verificación.
-
-    Returns:
-        str: Plantilla HTML renderizada con la advertencia legal de edad mínima.
+    Parámetros: Ninguno.
+    Retorna: Plantilla `edad/acceso_restringido.html` sin asignar cookie de mayoría de edad.
     """
     return render_template("edad/acceso_restringido.html", edad_minima=EDAD_MINIMA)

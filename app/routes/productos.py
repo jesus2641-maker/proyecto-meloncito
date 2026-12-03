@@ -28,43 +28,38 @@ MAX_BUSQUEDA = 50
 @productos_bp.route("/")
 def catalogo():
     """
-    Vista principal del catálogo de productos con soporte de búsqueda y filtro.
+    Muestra el catálogo público de productos agrupando sus presentaciones y calculando stock.
 
-    Lee los parámetros de consulta (`busqueda` o `q`, y `categoria`), valida la
-    longitud del término de búsqueda, consulta los productos con sus variantes
-    en la base de datos y agrupa las presentaciones bajo cada producto calculando
-    su disponibilidad y stock total.
-
-    Returns:
-        str: Plantilla HTML `productos/catalogo.html` renderizada con los productos,
-            categorías y mensajes de validación de búsqueda.
+    Parámetros query string (opcionales):
+      - `busqueda` o `q` (str): texto para filtrar por nombre, marca, descripción o categoría.
+      - `categoria` (int): ID de la categoría seleccionada.
+    Retorna: Plantilla `productos/catalogo.html` con productos agrupados, categorías y alertas.
     """
-    # Obtener parámetros de búsqueda y filtro (soporta 'busqueda' o 'q')
+    # Se aceptan tanto `busqueda` (formularios internos) como `q` (estándar común en buscadores/API)
     busqueda_param = request.args.get('busqueda')
     if busqueda_param is None and 'q' in request.args:
         busqueda_param = request.args.get('q')
 
-    # Obtiene el parámetro de categoría y lo convierte a entero solo si es numérico
+    # Si `categoria` no es numérica se ignora en vez de lanzar ValueError ante URLs manipuladas
     categoria = request.args.get('categoria', '').strip()
     categoria_id = int(categoria) if categoria and categoria.isdigit() else None
 
-    # Variables de control para feedback al usuario y ejecución condicional de la consulta SQL
     mensaje_busqueda = None
     error_bd = None
     ejecutar_consulta = True
     busqueda_final = ""
 
-    # Validación del parámetro de búsqueda cuando fue enviado explícitamente en la URL
+    # Diferenciamos entre entrar a `/productos/` sin buscar (`None`) y enviar el buscador en blanco (`""`)
     if busqueda_param is not None:
         busqueda_limpia = busqueda_param.strip()
 
-        # Recorta la búsqueda si excede el límite máximo para evitar consultas excesivas
+        # Se trunca a 50 caracteres para proteger la consulta `LIKE %...%` de entradas abusivas
         if len(busqueda_limpia) > MAX_BUSQUEDA:
             mensaje_busqueda = f"El término de búsqueda no puede superar los {MAX_BUSQUEDA} caracteres."
             busqueda_limpia = busqueda_limpia[:MAX_BUSQUEDA]
 
         if not busqueda_limpia:
-            # Si el usuario envió búsqueda vacía o solo espacios sin categoría, evita consultar todo
+            # Si enviaron el buscador vacío y sin categoría, ahorramos la consulta a MySQL y pedimos criterio
             if not categoria_id:
                 mensaje_busqueda = "Escribe un término o elige una categoría para buscar."
                 ejecutar_consulta = False
@@ -72,10 +67,9 @@ def catalogo():
         else:
             busqueda_final = busqueda_limpia
     else:
-        # Navegación general del catálogo sin búsqueda explícita
         busqueda_final = ""
 
-    # Consulta de categorías y productos registrando y reportando fallos de BD
+    # Degradación controlada: si MySQL falla, se renderiza la plantilla vacía con aviso en vez de pantalla 500
     filas = []
     categorias = []
     try:
@@ -86,7 +80,6 @@ def catalogo():
                 categoria=categoria_id
             )
     except Exception:
-        # Registra la traza completa en el log y muestra un mensaje visible al usuario
         logger.exception(
             "Error al consultar el catálogo en MySQL (busqueda=%r, categoria=%r)",
             busqueda_final,
@@ -95,11 +88,10 @@ def catalogo():
         filas = []
         error_bd = "Ocurrió un error al consultar el catálogo en la base de datos. Por favor intenta nuevamente."
 
-    # Agrupar variantes bajo cada producto para la plantilla (1 fila SQL = 1 variante)
+    # Como el JOIN SQL devuelve una fila por cada variante, agrupamos por `id_producto` para no repetir tarjetas
     productos = {}
     for fila in filas:
         id_producto = fila["id_producto"]
-        # Si es la primera vez que aparece este producto, crea su estructura base
         if id_producto not in productos:
             productos[id_producto] = {
                 "id_producto": id_producto,
@@ -110,7 +102,6 @@ def catalogo():
                 "categorias": fila["categorias"],
                 "variantes": []
             }
-        # Normaliza stock y precio para evitar errores al renderizar variantes en Jinja2
         stock_var = int(fila.get("stock") or 0)
         precio_var = fila.get("precio")
         productos[id_producto]["variantes"].append({
@@ -121,27 +112,22 @@ def catalogo():
             "disponible": stock_var > 0
         })
 
-    # Calcular la disponibilidad de cada producto en el catálogo
+    # Un producto figura disponible en catálogo si al menos una de sus presentaciones tiene stock > 0
     for idx, prod in enumerate(productos.values()):
         variantes = prod["variantes"]
-        # Convertir stock a entero antes de comparar: int(stock or 0) > 0
-        # La disponibilidad se calcula sobre la primera variante con stock > 0
         primera_con_stock = next((v for v in variantes if int(v.get("stock") or 0) > 0), None)
         disponible = primera_con_stock is not None
         prod["disponible"] = disponible
         prod["tiene_stock"] = disponible
-        # Suma el stock acumulado de todas las presentaciones del producto
         prod["total_stock"] = sum(int(v.get("stock") or 0) for v in variantes)
 
-        # Log de diagnóstico para el primer producto procesado
         if idx == 0:
             var_diag = primera_con_stock or (variantes[0] if variantes else {})
             id_var_diag = var_diag.get("id_variante")
             stock_diag = int(var_diag.get("stock") or 0)
-            logger.info("[DIAGNÓSTICO CATÁLOGO] id_producto: %s, id_variante: %s, stock: %s, disponible: %s",
-                        prod.get('id_producto'), id_var_diag, stock_diag, disponible)
+            logger.debug("[DIAGNÓSTICO CATÁLOGO] id_producto: %s, id_variante: %s, stock: %s, disponible: %s",
+                         prod.get('id_producto'), id_var_diag, stock_diag, disponible)
 
-    # Renderiza la vista del catálogo pasando los valores agrupados y filtros activos
     return render_template(
         "productos/catalogo.html",
         productos=list(productos.values()),
@@ -157,68 +143,60 @@ def catalogo():
 @productos_bp.route("/<int:producto_id>")
 def detalle(producto_id):
     """
-    Vista de detalle individual de un producto y sus presentaciones/variantes.
+    Muestra la ficha detallada de un producto con selector de presentación y recomendados.
 
-    Si el producto no existe, responde con HTTP 404. Determina qué variante
-    mostrar seleccionada por defecto (según el parámetro `variante` o la primera
-    con stock disponible), calcula disponibilidad y carga productos relacionados.
-
-    Args:
-        producto_id (int): Identificador único del producto en la base de datos.
-
-    Returns:
-        str: Plantilla HTML `productos/detalle.html` renderizada.
+    Parámetros:
+      - URL `producto_id` (int): ID del producto a consultar.
+      - Query `variante` (int, opcional): ID de presentación preseleccionada (ej. al venir desde Ofertas).
+    Retorna: Plantilla `productos/detalle.html` o error HTTP 404 si el ID no existe.
     """
-    # Busca el producto por ID; si no existe, interrumpe con error 404
+    # NOTA: `Producto.obtener_por_id` no filtra `activo = TRUE` y aquí tampoco se valida `producto.get("activo")`;
+    # un producto desactivado por el admin no sale en `/productos/`, pero sigue visible entrando por URL directa.
     producto = Producto.obtener_por_id(producto_id)
     if not producto:
         abort(404)
 
-    # Obtiene todas las variantes asociadas al producto (lista vacía si no hay)
     variantes = VarianteProducto.listar_por_producto(producto_id) or []
 
-    # Consultar y convertir el stock de cada variante a entero y calcular su bandera booleana
+    # Normalizamos stock a `int` para evitar fallos si alguna fila trae `None` desde la BD
     for v in variantes:
         stock_v = int(v.get("stock") or 0)
         v["stock"] = stock_v
         v["disponible"] = stock_v > 0
 
-    # Determinar la variante seleccionada (por query param 'variante' o selección por defecto)
+    # Permite preseleccionar una presentación específica al llegar desde un enlace de oferta
     variante_param = request.args.get("variante", type=int)
     variante_seleccionada = None
     if variante_param:
         variante_seleccionada = next((v for v in variantes if v["id_variante"] == variante_param), None)
 
-    # Si no se especificó o no se encontró, seleccionar la primera con stock, o la primera si ninguna tiene stock
+    # Priorizamos mostrar de entrada una presentación que sí tenga unidades para facilitar la compra inmediata
     if not variante_seleccionada and variantes:
         variante_seleccionada = next((v for v in variantes if int(v.get("stock") or 0) > 0), variantes[0])
 
-    # Revisa que la variante seleccionada por defecto exista (no None) antes de consultar su stock
     if variante_seleccionada is not None:
         stock_seleccionado = int(variante_seleccionada.get("stock") or 0)
-        # Condición estricta stock > 0, sin comparar contra otro campo
         disponible = stock_seleccionado > 0
     else:
         stock_seleccionado = 0
         disponible = False
 
-    # Log de diagnóstico en detalle para verificar consistencia de stock
     id_var_sel = variante_seleccionada.get("id_variante") if variante_seleccionada else None
-    logger.info("[DIAGNÓSTICO DETALLE] id_producto: %s, id_variante: %s, stock: %s, disponible: %s",
-                producto_id, id_var_sel, stock_seleccionado, disponible)
+    logger.debug("[DIAGNÓSTICO DETALLE] id_producto: %s, id_variante: %s, stock: %s, disponible: %s",
+                 producto_id, id_var_sel, stock_seleccionado, disponible)
 
-    # Actualiza las banderas de disponibilidad en el diccionario del producto para la plantilla
     producto["disponible"] = disponible
     producto["tiene_stock"] = disponible
 
-    # Obtener productos relacionados de la misma categoría (máximo 4)
+    # TODO: `producto` no tiene clave `'id_categoria'` porque las categorías viven en `productos_categorias`
+    # (`obtener_por_id` devuelve `'categoria_ids'`), por lo que `producto.get('id_categoria')` siempre pasa `None`
+    # y `obtener_relacionados` retorna una lista vacía `[]`.
     relacionados = Producto.obtener_relacionados(
         producto_id, 
         producto.get('id_categoria'), 
         limite=4
     )
     
-    # Renderiza la página de detalle con el producto, variantes y recomendaciones
     return render_template(
         "productos/detalle.html", 
         producto=producto, 

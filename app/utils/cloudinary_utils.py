@@ -55,6 +55,8 @@ def validar_archivo_imagen(file):
     if file_ext not in ALLOWED_IMAGE_EXTENSIONS:
         return False, "Formato de imagen no permitido. Usa JPG, JPEG, PNG o WEBP."
 
+    # Leemos los primeros 16 bytes ("magic bytes" o firma binaria) y rebobinamos el puntero a 0
+    # para que `cloudinary.uploader.upload` pueda leer el archivo completo desde el inicio.
     stream = getattr(file, "stream", file)
     try:
         if hasattr(stream, "seek"):
@@ -69,6 +71,7 @@ def validar_archivo_imagen(file):
     if not cabecera:
         return False, "El archivo de imagen está vacío."
 
+    # Verificamos la firma binaria real para evitar que suban otro tipo de archivo renombrado a .jpg/.png
     es_jpeg = cabecera.startswith(b"\xFF\xD8\xFF")
     es_png = cabecera.startswith(b"\x89PNG")
     es_webp = len(cabecera) >= 12 and cabecera[:4] == b"RIFF" and cabecera[8:12] == b"WEBP"
@@ -147,6 +150,8 @@ def delete_image(public_id):
     """
     try:
         # Aseguramos que el SDK esté configurado antes de llamar a `destroy`
+        # NOTA: A diferencia de `upload_image`, aquí no se verifica previamente si las variables
+        # `CLOUDINARY_*` están vacías; si faltan, el SDK lanzará excepción y caerá en el `except` devolviendo False.
         configure_cloudinary()
 
         if not public_id:

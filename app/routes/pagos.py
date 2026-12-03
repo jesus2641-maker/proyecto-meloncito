@@ -56,12 +56,13 @@ pagos_bp = Blueprint("pagos", __name__, url_prefix="/pagos")
 
 def _obtener_base_url():
     """
-    Devuelve `BASE_URL` (por defecto `http://localhost:5000` en entorno local)
-    sin barra inclinada final para construir URLs absolutas de retorno.
+    Obtiene el dominio base configurado para construir URLs absolutas tras volver de PayPal.
 
-    Returns:
-        str: URL base normalizada de la aplicación.
+    Parámetros: Ninguno (lee variable de entorno `BASE_URL` o `Config.BASE_URL`).
+    Retorna: `str` con la URL base sin `/` al final (por defecto `http://localhost:5000`).
     """
+    # NOTA: Si `BASE_URL` difiere del host real donde abrió sesión el usuario (ej. `127.0.0.1` vs `localhost`),
+    # redirigir a `BASE_URL` cambiará de origen y el navegador no enviará la cookie de sesión de Flask.
     base = os.getenv("BASE_URL") or getattr(Config, "BASE_URL", None) or "http://localhost:5000"
     return str(base).strip().rstrip("/")
 
@@ -70,39 +71,29 @@ def _obtener_base_url():
 @requiere_login(mensaje="Inicia sesión para realizar el pago")
 def paypal_checkout(id_pedido):
     """
-    Vista de pago con PayPal (`/pagos/paypal/<id_pedido>`):
-    - Cancela pedidos impagos vencidos.
-    - Valida que el pedido exista y pertenezca al usuario en sesión (404 si no).
-    - Si ya está pagado/confirmado, redirige a confirmación.
-    - Si está cancelado o expiró, muestra flash de aviso y redirige al catálogo.
-    - Calcula la conversión COP -> USD y renderiza `pagos/paypal.html` con el
-      botón inteligente del SDK de PayPal.
+    Muestra la pantalla de pago con los botones oficiales de PayPal para un pedido reservado.
 
-    Args:
-        id_pedido (int): Identificador del pedido a pagar.
-
-    Returns:
-        flask.Response | str: Redirección o plantilla HTML de pago.
+    Parámetros: URL `id_pedido` (int) del pedido perteneciente al usuario en sesión.
+    Retorna: Plantilla `pagos/paypal.html`, redirección si ya se pagó/canceló, o HTTP 404 si es ajeno.
     """
-    # Libera pedidos expirados antes de evaluar el estado del pedido actual
+    # Limpiamos antes cualquier pedido vencido para no permitir pagar una orden cuyo tiempo de reserva expiró
     cancelar_impagos_vencidos()
 
     id_usuario = session.get("id_usuario")
     pedido = Pedido.obtener_por_id(id_pedido)
 
-    # Verifica existencia y propiedad del pedido
+    # Se devuelve 404 (y no 403) para no revelar a terceros si un ID de pedido existe o no (anti-IDOR)
     if not pedido or int(pedido["id_usuario"]) != int(id_usuario):
         abort(404)
 
     pago = Pago.obtener_por_pedido(id_pedido)
 
-    # Si ya está confirmado o completado el pago -> redirige a confirmación
+    # Evita cobros duplicados si el usuario recarga la pestaña después de haber pagado
     if int(pedido["id_estado"]) == ESTADO_CONFIRMADO or (
         pago and pago.get("estado") == ESTADO_PAGO_COMPLETADO
     ):
         return redirect(url_for("carrito.confirmacion", id_pedido=id_pedido))
 
-    # Si está cancelado o el pago está cancelado/reembolsado -> avisa y redirige al catálogo
     if int(pedido["id_estado"]) == ESTADO_CANCELADO or (
         pago and pago.get("estado") in (ESTADO_PAGO_CANCELADO, ESTADO_PAGO_REEMBOLSADO)
     ):
@@ -115,14 +106,14 @@ def paypal_checkout(id_pedido):
     detalles = PedidoDetalle.listar_por_pedido(id_pedido)
     paypal_activo = paypal_configurado()
 
-    # Obtiene tasa de cambio COP -> USD para mostrar el equivalente en dólares al cliente
+    # PayPal no opera en pesos colombianos (COP), así que mostramos y cobramos el equivalente en USD
     from app.utils.moneda import cop_a_usd, obtener_tasa_cop_usd
     try:
         tasa_actual = obtener_tasa_cop_usd()
     except ValueError:
         tasa_actual = None
 
-    # Usa la tasa almacenada en el registro de pago si ya existe, o la tasa actual
+    # Se respeta la tasa congelada al crear el pedido para que el monto en USD no cambie a mitad del pago
     tasa_usada = (pago.get("tasa_cop_usd") if pago and pago.get("tasa_cop_usd") else tasa_actual)
     monto_usd = None
     if tasa_usada:
@@ -148,16 +139,14 @@ def paypal_checkout(id_pedido):
 @requiere_login()
 def crear_orden(id_pedido):
     """
-    Inicia la orden en PayPal Orders v2 y responde el `id` de orden al PayPal JS SDK.
+    Crea la orden de cobro en PayPal Orders v2 cuando el cliente abre el popup de pago.
 
-    Args:
-        id_pedido (int): Identificador del pedido en Beer House.
-
-    Returns:
-        tuple[flask.Response, int]: JSON con `{"id": order_id}` (200) o error (400/500/502).
+    Parámetros: URL `id_pedido` (int); llamada vía `fetch` desde el JS SDK de PayPal.
+    Retorna: JSON `{"id": order_id}` (200) o JSON `{"error": ...}` (400/500/502).
     """
     id_usuario = session.get("id_usuario")
     try:
+        # El monto se calcula en el servidor desde la BD para que nadie pueda alterarlo en el navegador
         order_id = iniciar_pago(id_usuario, id_pedido)
         return jsonify({"id": order_id}), 200
     except ValueError as e:
@@ -165,6 +154,7 @@ def crear_orden(id_pedido):
         return jsonify({"error": str(e)}), 400
     except PayPalError as e:
         logger.exception("Error de PayPal al crear orden para pedido %s: %s", id_pedido, e)
+        # Diferenciamos error de datos (4xx -> 400) de caída/fallo en servidores de PayPal (502 Bad Gateway)
         status_code = 400 if e.status_code and 400 <= e.status_code < 500 else 502
         return jsonify({"error": e.mensaje or "Error de comunicación con PayPal"}), status_code
     except Exception:
@@ -176,15 +166,12 @@ def crear_orden(id_pedido):
 @requiere_login()
 def capturar_orden(id_pedido):
     """
-    Captura la orden autorizada por el usuario en el popup de PayPal:
-    - Si el medio fue declinado (`INSTRUMENT_DECLINED`), solicita reintentar con otra tarjeta (HTTP 422).
-    - Si la captura tuvo éxito, despacha correo de confirmación y devuelve URL de redirección.
+    Ejecuta el cobro definitivo (capture) tras la aprobación del comprador en el popup de PayPal.
 
-    Args:
-        id_pedido (int): Identificador del pedido asociado a la orden PayPal.
-
-    Returns:
-        tuple[flask.Response, int]: Respuesta JSON con estado de captura y URL de redirección.
+    Parámetros:
+      - URL `id_pedido` (int).
+      - Body JSON `{"orderID": "..."}` (también acepta `"order_id"`).
+    Retorna: JSON con `ok` y `redirect` (200), `reintentar: True` si la tarjeta fue rechazada (422), o error (400/500/502).
     """
     id_usuario = session.get("id_usuario")
     data = request.get_json(silent=True) or {}
@@ -196,7 +183,7 @@ def capturar_orden(id_pedido):
     try:
         resultado = capturar_pago(id_usuario, id_pedido, order_id)
 
-        # Caso recuperable: tarjeta/método declinado por el emisor en PayPal
+        # HTTP 422 permite al frontend reiniciar el popup de PayPal para elegir otra tarjeta sin perder el pedido
         if resultado.get("reintentar"):
             return jsonify({
                 "ok": False,
@@ -205,7 +192,7 @@ def capturar_orden(id_pedido):
                 "error": resultado.get("mensaje") or "Medio de pago rechazado por PayPal. Puedes reintentar con otra tarjeta.",
             }), 422
 
-        # Captura exitosa: envía correo de confirmación y retorna ruta absoluta de confirmación
+        # En PayPal el correo de confirmación se envía recién aquí porque antes el pedido aún no estaba pagado
         enviar_confirmacion_pedido_por_id(id_pedido, id_usuario)
         redirect_url = f"{_obtener_base_url()}{url_for('carrito.confirmacion', id_pedido=id_pedido)}"
         return jsonify({
@@ -229,16 +216,10 @@ def capturar_orden(id_pedido):
 @requiere_login()
 def paypal_retorno(id_pedido):
     """
-    Ruta de retorno desde PayPal construida con `BASE_URL`.
+    Procesa el retorno por redirección completa cuando PayPal no usa popup sino ventana completa.
 
-    Intenta capturar automáticamente la orden usando el parámetro `token` enviado
-    por PayPal en la URL; si tiene éxito, envía el correo y redirige a confirmación.
-
-    Args:
-        id_pedido (int): Identificador del pedido.
-
-    Returns:
-        flask.Response: Redirección a confirmación o de vuelta a la vista de pago.
+    Parámetros: URL `id_pedido` (int) y query param `token` (ID de la orden en PayPal).
+    Retorna: Redirección a la confirmación del pedido si captura el pago, o de vuelta a `paypal_checkout`.
     """
     base_url = _obtener_base_url()
     token_orden = (request.args.get("token") or "").strip()
@@ -250,6 +231,7 @@ def paypal_retorno(id_pedido):
             if not resultado.get("reintentar"):
                 enviar_confirmacion_pedido_por_id(id_pedido, id_usuario)
                 return redirect(f"{base_url}{url_for('carrito.confirmacion', id_pedido=id_pedido)}")
+            # NOTA: Si `resultado.get("reintentar")` es True (medio rechazado), redirige abajo sin mensaje `flash` explicando el rechazo.
         except Exception as e:
             logger.warning("Error al procesar retorno de PayPal para pedido %s: %s", id_pedido, e)
             flash("No se pudo confirmar automáticamente el pago. Intenta nuevamente.", "warning")
@@ -261,17 +243,12 @@ def paypal_retorno(id_pedido):
 @requiere_login()
 def paypal_cancelado(id_pedido):
     """
-    Ruta de cancelación desde PayPal construida con `BASE_URL`.
+    Recibe al comprador cuando cierra o cancela voluntariamente la ventana de PayPal.
 
-    Muestra un mensaje informativo indicando que el pedido sigue reservado y
-    redirige a la vista de pago PayPal.
-
-    Args:
-        id_pedido (int): Identificador del pedido.
-
-    Returns:
-        flask.Response: Redirección a `pagos.paypal_checkout`.
+    Parámetros: URL `id_pedido` (int).
+    Retorna: Redirección a `pagos.paypal_checkout` manteniendo la reserva temporal del pedido.
     """
+    # No se cancela el pedido en BD aquí para darle oportunidad al cliente de volver a intentar el pago
     base_url = _obtener_base_url()
     flash("Cancelaste el proceso de pago en PayPal. Tu pedido sigue reservado.", "warning")
     return redirect(f"{base_url}{url_for('pagos.paypal_checkout', id_pedido=id_pedido)}")

@@ -7,6 +7,7 @@ permisos específicos (Administrador / Trabajador).
 """
 
 from functools import wraps
+# NOTA: `abort` está importado pero actualmente todos los decoradores usan `flash` + `redirect`.
 from flask import session, redirect, url_for, flash, abort
 
 # Constantes con los IDs numéricos de roles definidos en la tabla `roles` de la BD
@@ -63,7 +64,9 @@ def requiere_admin(mensaje="Acceso denegado: Se requieren permisos de administra
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
-            # Verificamos estrictamente que el rol en sesión sea Administrador
+            # Verificamos estrictamente que el rol en sesión sea Administrador.
+            # NOTA: Si se usa `@requiere_admin` sin `@requiere_login` encima, un visitante sin sesión
+            # (`id_rol` es None) es redirigido al catálogo en vez de al login.
             if session.get("id_rol") != ID_ROL_ADMIN:
                 flash(mensaje, "danger")
                 return redirect(url_for("productos.catalogo"))

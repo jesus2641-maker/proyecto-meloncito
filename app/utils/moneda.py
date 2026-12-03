@@ -73,7 +73,9 @@ def cop_a_usd(monto_cop, tasa=None):
     except (InvalidOperation, TypeError, ValueError):
         raise ValueError(f"Monto COP inválido: {monto_cop}")
 
-    # Dividimos COP entre la tasa y redondeamos al centavo (0.01) con redondeo comercial estándar
+    # Dividimos COP entre la tasa y redondeamos al centavo (0.01) con redondeo comercial estándar.
+    # Nota: En esta app principal se convierte COP -> USD para cobrar en PayPal, mientras que
+    # `microservicio_conversion/app.py` realiza la conversión inversa (USD -> COP).
     usd = (monto_dec / tasa_dec).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     return usd
 

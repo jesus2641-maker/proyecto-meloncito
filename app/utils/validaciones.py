@@ -424,6 +424,8 @@ def validar_stock_carrito(items):
     """
     from app.models.producto import VarianteProducto, Producto
 
+    # NOTA: Esta validación hace consultas individuales por cada ítem para dar mensajes amigables al usuario
+    # antes del checkout; el bloqueo real contra condiciones de carrera ocurre después en `Pedido.crear_con_transaccion`.
     errores = []
     for item in items:
         id_variante = item.get("id_variante")

@@ -371,6 +371,9 @@ def capturar_pago(id_usuario, id_pedido, order_id):
             raise ValueError(f"El pago no está en estado pendiente (estado actual: {pago['estado']})")
 
         # Ejecutamos la captura en PayPal con `request_id` determinístico por orden
+        # NOTA: La petición HTTP a PayPal ocurre con la transacción abierta y la fila de `pagos` bloqueada
+        # (`FOR UPDATE`). Esto garantiza que dos clics simultáneos no cobren dos veces, aunque retiene una
+        # conexión del pool mientras responde PayPal (máximo `TIMEOUT_SEGUNDOS = 10`).
         request_id = f"capturar-{id_pedido}-{order_id_str}"
         try:
             resultado = paypal_client.capturar_orden(order_id_str, request_id=request_id)
@@ -624,6 +627,8 @@ def cancelar_impagos_vencidos(minutos=None):
             ):
                 continue
 
+            # NOTA: `Pedido.actualizar_estado` y `Pago.marcar` abren cada uno su propia transacción;
+            # si ocurriera un fallo justo entre ambas llamadas, el pedido quedaría cancelado con el pago aún pendiente.
             Pedido.actualizar_estado(id_pedido, ESTADO_CANCELADO)
             Pago.marcar(id_pedido, ESTADO_PAGO_CANCELADO)
             cancelados += 1

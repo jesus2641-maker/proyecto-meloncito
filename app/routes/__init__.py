@@ -1,21 +1,21 @@
 """
 Paquete de rutas (Blueprints) de la aplicación Beer House.
 
-Este módulo centraliza y reexporta los blueprints principales del sistema para
-facilitar su importación y registro en la fábrica de aplicaciones (`create_app`).
-Nota: Otros blueprints adicionales (como `api_bp`, `categorias_bp`, `edad_bp`,
-`pagos_bp` y `trabajador_bp`) se importan directamente desde sus respectivos
-submódulos cuando se registran en la aplicación.
+Agrupa los módulos de controladores divididos por dominio funcional (autenticación,
+catálogo, carrito, paneles por rol, pagos y API) para mantener el código desacoplado.
 """
 
-# Importación de los blueprints principales definidos en el paquete app.routes
+# Se reexportan los blueprints iniciales para permitir importaciones cortas desde `app.routes`
+# NOTA: Aquí solo se reexportan 5 de los 10 blueprints existentes; `api_bp`, `categorias_bp`,
+# `edad_bp`, `pagos_bp` y `trabajador_bp` no están incluidos en `__all__`, por lo que `create_app()`
+# importa los 10 directamente desde cada submódulo (`app.routes.<modulo>`).
 from app.routes.auth import auth_bp
 from app.routes.productos import productos_bp
 from app.routes.carrito import carrito_bp
 from app.routes.admin import admin_bp
 from app.routes.cuenta import cuenta_bp
 
-# Lista pública de símbolos exportados al usar `from app.routes import *`
+# Lista explícita de objetos expuestos cuando se hace `from app.routes import *`
 __all__ = [
     "auth_bp",
     "productos_bp",
