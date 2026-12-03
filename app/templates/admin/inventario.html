@@ -1,7 +1,18 @@
+{#
+  Plantilla: admin/inventario.html
+  Propósito: Vista general del inventario de variantes activas con alertas visuales y filtros combinados.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite consultar existencias y navegar a la gestión completa de variantes de cada producto.
+  Variables recibidas desde Flask:
+    - inventario (list[dict]): variantes activas con stock actual, stock mínimo, precio y estado_stock ('agotado', 'bajo', 'normal').
+    - alertas (dict): diccionario con listas 'agotados' y 'bajo' para mostrar tarjetas de alerta rápida.
+    - categorias (list[dict]): categorías disponibles para el filtro desplegable.
+    - busqueda (str|None), id_categoria (int|None), estado_stock (str|None), filtro_bajo (bool|None), ordenar_por (str|None): valores actuales de los filtros GET.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Inventario — Admin — Beer House Premium{% endblock %}
 
 {% block admin_content %}
+{# Encabezado de la sección de inventario administrativo #}
 <!-- Admin Inventory Hero Section -->
 <section class="admin-hero">
     <div class="container">
@@ -14,6 +25,7 @@
 </section>
 
 <section class="container">
+    {# Tarjetas de alerta en la parte superior si existen variantes agotadas (stock = 0) o con stock bajo #}
     <!-- ALERTAS DE STOCK -->
     {% if alertas['agotados'] or alertas['bajo'] %}
     <div class="inventory-alerts">
@@ -57,6 +69,7 @@
             <span class="section-badge">{{ inventario|length }} variantes</span>
         </div>
 
+        {# Formulario GET para buscar y filtrar variantes por texto, categoría, nivel de stock y ordenamiento #}
         <!-- FILTROS DE INVENTARIO -->
         <div class="admin-filters">
             <form method="GET" action="{{ url_for('admin.inventario') }}" class="filter-form" id="inventario-filter-form">
@@ -127,6 +140,8 @@
             </form>
         </div>
 
+        {# Tabla principal de existencias por variante; resalta en rojo los agotados y en amarillo los de stock bajo #}
+        {# NOTA: El bucle `{% for item in inventario %}` no incluye un bloque `{% else %}` para mostrar un mensaje cuando la búsqueda no arroja resultados. #}
         <div class="admin-table-container table-responsive">
             <table class="admin-table align-middle w-100">
                 <thead>
@@ -207,11 +222,13 @@
 </style>
 
 <script>
+// Función autoejecutable que implementa búsqueda automática con debounce para no recargar en cada tecla presionada
 (function () {
     const input = document.getElementById('inventario-busqueda');
     const form  = document.getElementById('inventario-filter-form');
     if (!input || !form) return;
 
+    // Reinicia el temporizador cada vez que el usuario escribe y envía el formulario tras 500 ms de pausa
     let debounceTimer;
     input.addEventListener('input', function () {
         clearTimeout(debounceTimer);

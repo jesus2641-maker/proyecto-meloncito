@@ -1,3 +1,10 @@
+{#
+  Plantilla: admin/ofertas/index.html
+  Propósito: Listado y administración de todas las ofertas promocionales y descuentos del catálogo.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite crear, editar, activar/desactivar y eliminar ofertas.
+  Variables recibidas desde Flask:
+    - ofertas (list[dict]): promociones registradas con id_oferta, titulo, nombre_producto, presentacion, imagen_url, descuento_porcentaje, precio_oferta y activa.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Gestión de Ofertas — Admin — Beer House Premium{% endblock %}
 {% block admin_content %}
@@ -13,6 +20,7 @@
 </section>
 
 <section class="container">
+    {# Botón superior para dirigirse al formulario de creación de una nueva oferta #}
     <div class="admin-actions">
         <a href="{{ url_for('admin.nueva_oferta') }}" class="btn btn-primary">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -23,6 +31,7 @@
         </a>
     </div>
 
+    {# Tabla de ofertas registradas con controles inline para alternar estado (con CSRF) o eliminar #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Ofertas Registradas</h2>
@@ -95,12 +104,14 @@
     </div>
 </section>
 
+{# Formulario POST oculto con token CSRF utilizado para enviar la eliminación confirmada de una oferta #}
 <!-- Formulario oculto para eliminar oferta -->
 <form id="formEliminarOferta" method="POST" style="display: none;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 </form>
 
 <script>
+// Abre el modal global de confirmación antes de enviar el formulario POST que elimina la oferta seleccionada
 function confirmarEliminarOferta(btn) {
     const id = btn.dataset.id;
     const titulo = btn.dataset.titulo || '';

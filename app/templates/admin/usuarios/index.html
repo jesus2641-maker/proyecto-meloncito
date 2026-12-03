@@ -1,3 +1,11 @@
+{#
+  Plantilla: admin/usuarios/index.html
+  Propósito: Administración de cuentas de usuarios registradas en el sistema (clientes, trabajadores y administradores).
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite cambiar el rol o activar/desactivar cuentas ajenas (protege la cuenta propia en sesión).
+  Variables recibidas desde Flask:
+    - usuarios (list[dict]): lista de usuarios con datos personales, rol actual, total_pedidos, fecha_registro y estado activo.
+    - roles (list[dict]): catálogo de roles del sistema (id_rol, nombre_rol) para el selector desplegable.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Usuarios Registrados — Admin — Beer House Premium{% endblock %}
 
@@ -14,6 +22,7 @@
 </section>
 
 <section class="container">
+    {# Tabla de usuarios con formularios inline POST + CSRF para cambiar rol y activar/desactivar acceso #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Lista de Usuarios</h2>
@@ -43,6 +52,7 @@
                         <td><span class="d-inline-block text-truncate" style="max-width: 240px;">{{ u.email }}</span></td>
                         <td class="text-nowrap" style="white-space: nowrap;">{{ u.telefono or '—' }}</td>
                         <td class="text-nowrap" style="white-space: nowrap;">
+                            {# Selector de rol que se auto-envía al cambiar; se deshabilita en la fila del propio administrador autenticado #}
                             <form method="POST" action="{{ url_for('admin.cambiar_rol_usuario', id_usuario=u.id_usuario) }}" class="inline-form d-inline-flex align-items-center">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <select name="id_rol" onchange="this.form.submit()" class="status-select form-select form-select-sm" style="width: auto; min-width: 120px; white-space: nowrap;" {% if u.id_usuario == session.get('id_usuario') %}disabled title="No puedes cambiar tu propio rol"{% endif %}>
@@ -66,6 +76,7 @@
                             {% endif %}
                         </td>
                         <td class="text-nowrap" style="white-space: nowrap;">
+                            {# Solo permite activar o desactivar cuentas distintas a la del administrador en sesión #}
                             {% if u.id_usuario != session.get('id_usuario') %}
                             <form method="POST" action="{{ url_for('admin.toggle_usuario', id_usuario=u.id_usuario) }}" class="inline-form d-inline-flex align-items-center">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

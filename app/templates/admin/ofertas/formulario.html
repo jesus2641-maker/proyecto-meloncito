@@ -1,3 +1,12 @@
+{#
+  Plantilla: admin/ofertas/formulario.html
+  Propósito: Formulario reutilizable para crear o editar una oferta promocional sobre un producto o una presentación específica.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); el precio final se previsualiza en navegador y se recalcula de forma segura en el servidor.
+  Variables recibidas desde Flask:
+    - oferta (dict|None): datos de la oferta a editar, o None cuando se está creando una nueva.
+    - productos (list[dict]): catálogo de productos disponibles para asociar la promoción.
+    - form_data (ImmutableMultiDict, opcional): valores previos reenviados si falló alguna validación en el servidor.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}{{ 'Editar' if oferta else 'Nueva' }} Oferta — Admin — Beer House Premium{% endblock %}
 {% block admin_content %}
@@ -23,6 +32,7 @@
         </a>
     </div>
 
+    {# Formulario POST con token CSRF para definir producto, variante opcional, porcentaje de descuento y vigencia #}
     <div class="admin-section">
         <div class="premium-form">
             <form method="POST" action="{{ url_for('admin.nueva_oferta') if not oferta else url_for('admin.editar_oferta', id_oferta=oferta.id_oferta) }}">
@@ -31,6 +41,7 @@
                 <div class="form-group">
                     <label class="form-label">Producto *</label>
                     {% set selected_producto = (form_data.get('id_producto')|string) if form_data is defined and form_data else (oferta.id_producto|string if oferta and oferta.id_producto else '') %}
+                    {# NOTA: `onchange="cargarVariantes(this.value, '', true)"` envía un 3.er argumento booleano que la función `cargarVariantes(idProducto, selectedVarianteId)` no recibe ni utiliza. #}
                     <select name="id_producto" id="productoSelect" class="form-input" required onchange="cargarVariantes(this.value, '', true)">
                         <option value="">Selecciona un producto</option>
                         {% for prod in productos %}
@@ -77,6 +88,7 @@
                     <input type="datetime-local" name="fecha_fin" id="fechaFinInput" class="form-input" value="{{ form_data.get('fecha_fin') if form_data is defined and form_data else (oferta.fecha_fin.strftime('%Y-%m-%dT%H:%M') if oferta and oferta.fecha_fin else '') }}">
                 </div>
 
+                {# En modo edición se habilita la casilla para activar o desactivar manualmente la oferta #}
                 {% if oferta %}
                 <div class="form-group">
                     <label class="form-checkbox">
@@ -93,6 +105,7 @@
 </section>
 
 <script>
+// Calcula y muestra en tiempo real el precio estimado con descuento cuando hay una variante específica seleccionada
 function actualizarPreviewPrecio() {
     const varianteSelect = document.getElementById('varianteSelect');
     const descuentoInput = document.getElementById('descuentoInput');
@@ -126,6 +139,7 @@ function actualizarPreviewPrecio() {
     preview.textContent = `Precio con descuento: $${formateado}`;
 }
 
+// Consulta al endpoint interno `/admin/api/productos/<id>/variantes` para llenar dinámicamente el select de presentaciones
 function cargarVariantes(idProducto, selectedVarianteId) {
     const select = document.getElementById('varianteSelect');
     if (!idProducto) {
@@ -153,12 +167,14 @@ function cargarVariantes(idProducto, selectedVarianteId) {
         });
 }
 
+// Devuelve la fecha y hora local en formato `YYYY-MM-DDTHH:MM` compatible con inputs `datetime-local`
 function obtenerFechaHoraLocal() {
     const ahora = new Date();
     const pad = n => String(n).padStart(2, '0');
     return `${ahora.getFullYear()}-${pad(ahora.getMonth() + 1)}-${pad(ahora.getDate())}T${pad(ahora.getHours())}:${pad(ahora.getMinutes())}`;
 }
 
+// Al cargar el DOM restaura la variante inicial (si se edita o hubo error), configura topes de fechas y restringe el input decimal
 document.addEventListener('DOMContentLoaded', function() {
     const productoSelect = document.getElementById('productoSelect');
     const varianteSelect = document.getElementById('varianteSelect');
@@ -183,6 +199,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Ayuda visual para fechas mínimas (la validación real se hace en el servidor)
+    // NOTA: Al fijar `fechaInicioInput.setAttribute('min', ahoraStr)` también en modo edición, el navegador bloquea guardar cambios si la oferta ya había iniciado en el pasado.
     const ahoraStr = obtenerFechaHoraLocal();
     if (fechaInicioInput) {
         fechaInicioInput.setAttribute('min', ahoraStr);
@@ -199,6 +216,7 @@ document.addEventListener('DOMContentLoaded', function() {
         fechaFinInput.setAttribute('min', minFin);
     }
 
+    // Filtra el texto ingresado para permitir únicamente números con hasta 2 decimales
     function limpiarDecimal(val, maxLen) {
         let limpio = String(val || '').replace(/[^0-9.]/g, '');
         const partes = limpio.split('.');
@@ -208,6 +226,7 @@ document.addEventListener('DOMContentLoaded', function() {
         return limpio.slice(0, maxLen || 9);
     }
 
+    // Limita el porcentaje de descuento entre 0 y 100 y evita cambios accidentales con la rueda del mouse
     document.querySelectorAll('input[name="descuento_porcentaje"]').forEach(function(input) {
         const maxLen = parseInt(input.getAttribute('maxlength') || '6', 10);
         input.addEventListener('keydown', function(e) {

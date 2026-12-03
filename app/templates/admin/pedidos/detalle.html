@@ -1,9 +1,20 @@
+{#
+  Plantilla: admin/pedidos/detalle.html
+  Propósito: Vista completa del detalle de un pedido con sus productos, gestión de estado, cliente, dirección y pago PayPal.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite avanzar el pedido y también cancelarlo (estado 5, disparando reembolso en PayPal si el pago estaba completado).
+  Variables recibidas desde Flask:
+    - pedido (dict): cabecera de la orden, datos del cliente, dirección de entrega y método de pago.
+    - detalles (list[dict]): productos y presentaciones solicitadas con cantidad, precio unitario y subtotal.
+    - estados (list[dict]): lista de estados posibles para construir el selector de transición válida.
+    - pago (dict|None): información transaccional del pago (estado, paypal_capture_id, paypal_order_id).
+#}
 {% extends "admin/base_admin.html" %}
 {% set admin_section = 'pedidos' %}
 {% block title %}Detalle de Pedido #{{ pedido.id_pedido }} — Admin — Beer House Premium{% endblock %}
 
 {% block admin_content %}
 <section class="container pd-page">
+    {# Encabezado superior con número de orden, fecha de creación y botón para volver al listado #}
     <!-- 1. ENCABEZADO -->
     <header class="pd-header">
         <div class="pd-header-info">
@@ -32,6 +43,7 @@
         </div>
     </header>
 
+    {# Diseño en dos columnas: tabla de ítems pedidos a la izquierda y tarjeta de cambio de estado a la derecha #}
     <!-- 2 y 3. TABLA DE PRODUCTOS + TARJETA DE ESTADO -->
     <div class="pd-layout">
         <div class="pd-main">
@@ -98,6 +110,7 @@
                     <strong>{{ pedido.nombre_estado|capitalize }}</strong>
                 </p>
                 {% else %}
+                {# Si el pedido aún no está Entregado (4) ni Cancelado (5), muestra formulario POST con CSRF para avanzar o cancelar #}
                 {% set permitidos = {1: (1, 2, 5), 2: (2, 3, 5), 3: (3, 4, 5)}.get(pedido.id_estado, (pedido.id_estado,)) %}
                 <form method="POST" action="{{ url_for('admin.cambiar_estado_pedido', id_pedido=pedido.id_pedido) }}" class="premium-form pd-status-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -126,6 +139,7 @@
         </aside>
     </div>
 
+    {# Tres tarjetas informativas inferiores con datos de contacto del cliente, dirección de despacho y trazabilidad del pago #}
     <!-- 4. INFORMACIÓN DEL CLIENTE EN TRES TARJETAS SEPARADAS -->
     <div class="pd-info-grid">
         <!-- Datos del cliente -->

@@ -1,3 +1,10 @@
+{#
+  Vista autónoma de bloqueo por minoría de edad (edad/acceso_restringido.html).
+  No extiende base.html ni incluye enlaces de entrada ni cookies de autorización.
+  Ruta Flask: GET /acceso-restringido (función acceso_restringido en app/routes/edad.py).
+  Variables recibidas desde Flask:
+    - edad_minima (int): edad mínima legal exigida para acceder al sitio (18, constante EDAD_MINIMA).
+#}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -13,6 +20,7 @@
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
 </head>
 <body class="age-gate-body">
+    {# Tarjeta informativa de restricción legal para visitantes que indicaron ser menores de edad #}
     <main class="age-gate">
         <div class="age-gate-card">
             <div class="logo age-gate-logo">

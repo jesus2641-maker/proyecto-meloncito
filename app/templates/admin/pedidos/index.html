@@ -1,3 +1,12 @@
+{#
+  Plantilla: admin/pedidos/index.html
+  Propósito: Listado general de pedidos de clientes con filtros rápidos por estado y actualización inline.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite filtrar órdenes, consultar su detalle y cambiar su estado incluyendo la cancelación (estado 5).
+  Variables recibidas desde Flask:
+    - pedidos (list[dict]): lista de órdenes con cliente, dirección, método de pago, total y estado actual.
+    - estados (list[dict]): catálogo de estados disponibles para los chips de filtro y los selectores inline.
+    - filtro_actual (str|None): nombre del estado por el que se está filtrando actualmente en la URL.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Gestión de Pedidos — Admin — Beer House Premium{% endblock %}
 
@@ -14,6 +23,7 @@
 </section>
 
 <section class="container">
+    {# Barra de chips para filtrar los pedidos según su estado o mostrar todos #}
     <!-- FILTROS POR ESTADO -->
     <div class="admin-filter-bar">
         <span class="filter-label">Filtrar por estado:</span>
@@ -25,6 +35,7 @@
         {% endfor %}
     </div>
 
+    {# Tabla de órdenes con selector POST + CSRF que conserva la URL filtrada (`request.full_path`) tras actualizar #}
     <div class="admin-section">
         <div class="admin-table-container table-responsive">
             <table class="admin-table align-middle w-100">

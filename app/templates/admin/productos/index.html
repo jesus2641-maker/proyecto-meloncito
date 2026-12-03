@@ -1,3 +1,10 @@
+{#
+  Plantilla: admin/productos/index.html
+  Propósito: Catálogo administrativo de productos con resumen de presentaciones, rango de precios, stock total y acciones CRUD.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite crear, editar, gestionar variantes, activar/desactivar y eliminar productos.
+  Variables recibidas desde Flask:
+    - productos (list[dict]): productos activos e inactivos con categorias, marca, total_variantes, precio_minimo, precio_maximo y stock_total.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Administración de Productos — Beer House Premium{% endblock %}
 
@@ -14,6 +21,7 @@
 </section>
 
 <section class="container">
+    {# Botón superior para crear un nuevo producto junto con su variante inicial #}
     <div class="admin-actions">
         <a href="{{ url_for('admin.nuevo_producto') }}" class="btn btn-primary">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -24,6 +32,7 @@
         </a>
     </div>
 
+    {# Tabla maestra de productos con formulario inline CSRF para activar/desactivar y modal de confirmación para eliminar #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Productos Registrados</h2>
@@ -57,6 +66,7 @@
                                 <div class="product-info">
                                     <strong class="d-inline-block text-truncate" style="max-width: 250px;">{{ prod.nombre_producto }}</strong>
                                     {% if prod.descripcion %}
+                                    {# NOTA: El `{% if prod.descripcion %}` interno es redundante porque ya se validó en la línea anterior. #}
                                     <small class="d-inline-block text-truncate" style="max-width: 250px;">{% if prod.descripcion %}{{ prod.descripcion[:60] }}{% if prod.descripcion|length > 60 %}...{% endif %}{% endif %}</small>
                                     {% endif %}
                                 </div>
@@ -122,12 +132,14 @@
     </div>
 </section>
 
+{# Formulario POST oculto con token CSRF que envía la petición de eliminación tras confirmar en el modal #}
 <!-- Formulario oculto para eliminar producto -->
 <form id="formEliminarProducto" method="POST" style="display: none;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 </form>
 
 <script>
+// Pide confirmación al administrador con `showConfirm` antes de borrar definitivamente el producto seleccionado
 function confirmarEliminarProducto(btn) {
     const id = btn.dataset.id;
     const nombre = btn.dataset.nombre || '';

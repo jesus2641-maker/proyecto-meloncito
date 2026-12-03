@@ -1,3 +1,10 @@
+{#
+  Componente parcial reutilizable de modal de confirmación (components/confirm_modal.html).
+  Se incluye globalmente en base.html mediante {% include 'components/confirm_modal.html' %}.
+  No recibe variables desde Flask; sus textos (#confirmTitle, #confirmMessage) y callback de aceptación
+  son inyectados dinámicamente en el cliente por static/js/confirm-modal.js a través de showConfirm().
+#}
+{# NOTA: El botón #confirmOk tiene el texto fijo "Sí, cancelar pedido" y confirm-modal.js no lo modifica, por lo que al usarse para eliminar direcciones o métodos de pago sigue mostrando ese rótulo. #}
 <!-- Modal de Confirmación Genérico (Beer House) -->
 <div id="confirmModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
     <div class="modal-container">

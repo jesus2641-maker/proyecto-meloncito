@@ -1,7 +1,16 @@
-{# Vista del carrito de compras: muestra ítems, precios con oferta vigente y formularios para actualizar/eliminar #}
+{#
+  Vista del carrito de compras del usuario autenticado (carrito/ver.html).
+  Ruta Flask: GET /carrito/ (función ver_carrito en app/routes/carrito.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - items (list[dict]): líneas actuales del carrito (id_item, id_variante, nombre_producto, presentacion,
+      precio, precio_oferta, descuento_porcentaje, cantidad).
+    - total (Decimal | float): importe total calculado aplicando precio_oferta cuando existe promoción vigente.
+    - cart_count (int, global): total de unidades en el carrito mostrado en el encabezado.
+#}
 {% extends "base.html" %}
 {% block title %}Carrito — Beer House Premium{% endblock %}
 {% block content %}
+{# Encabezado Hero de la vista del carrito de compras #}
 <!-- Cart Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -13,9 +22,11 @@
     </div>
 </section>
 
+{# Condicional principal: si el carrito contiene productos renderiza la lista y el resumen; si no, muestra estado vacío #}
 {% if items %}
 <section class="container">
     <div class="cart-layout">
+        {# Listado de productos agregados al carrito con controles individuales de cantidad y eliminación #}
         <!-- Cart Items -->
         <div class="cart-items">
             <div class="cart-header">
@@ -26,6 +37,7 @@
             <div class="cart-items-list">
                 {% for item in items %}
                 <div class="cart-item">
+                    {# NOTA: Se muestra siempre un ícono SVG genérico de botella en lugar de renderizar la imagen real del producto (imagen_url). #}
                     <div class="cart-item-image">
                         <div class="cart-item-placeholder">
                             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
@@ -40,6 +52,7 @@
                     <div class="cart-item-details">
                         <h3 class="cart-item-name">{{ item.nombre_producto }}</h3>
                         <p class="cart-item-variant">{{ item.presentacion }}</p>
+                        {# Si la variante tiene una oferta activa muestra precio regular tachado, precio promocional y porcentaje OFF #}
                         {% if item.precio_oferta %}
                         <div class="cart-item-price-container">
                             <p class="cart-item-price-original">${{ "{:,.0f}".format(item.precio) }}</p>
@@ -51,6 +64,8 @@
                         {% endif %}
                     </div>
                     
+                    {# Selector de cantidad (+/-) vinculado a un formulario POST oculto con csrf_token() hacia carrito.actualizar #}
+                    {# NOTA: El botón "+" no se deshabilita en el cliente al llegar al tope de stock; el límite se valida en el servidor dentro de carrito.actualizar. #}
                     <div class="cart-item-quantity">
                         <span class="quantity-label">Cantidad:</span>
                         <div class="quantity-controls">
@@ -79,6 +94,7 @@
                         <span class="subtotal-value">${{ "{:,.0f}".format((item.precio_oferta if item.precio_oferta else item.precio) * item.cantidad) }}</span>
                     </div>
                     
+                    {# Formulario POST con csrf_token() hacia carrito.eliminar para retirar la línea del carrito #}
                     <div class="cart-item-actions">
                         <form method="POST" action="{{ url_for('carrito.eliminar') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -96,6 +112,7 @@
             </div>
         </div>
         
+        {# Tarjeta lateral de resumen financiero con subtotal, total calculado, acceso al checkout y sellos de confianza #}
         <!-- Cart Summary -->
         <div class="cart-summary">
             <div class="summary-card">
@@ -193,6 +210,7 @@
 {% endblock %}
 
 {% block scripts %}
+{# NOTA: Bloque <style> declarado dentro de {% block scripts %} al pie del documento en vez de ubicarse en el contenido principal o cabecera. #}
 <style>
 .quantity-controls {
     display: flex;
@@ -259,6 +277,10 @@
 </style>
 
 <script>
+// Actualiza la cantidad de un ítem del carrito cuando el usuario pulsa los botones '-' o '+':
+// lee la cantidad actual mostrada en #quantity-display-<itemId>, suma el delta (+1 o -1) y, si el nuevo valor es >= 1,
+// lo asigna al campo oculto #input-<itemId> y envía el formulario POST #form-<itemId> (con csrf_token oculto)
+// hacia /carrito/actualizar; el servidor valida el stock disponible y redirige a /carrito/ actualizando el DOM completo.
 function updateQuantity(itemId, change) {
     console.log('updateQuantity called with itemId:', itemId, 'change:', change);
 

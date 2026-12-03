@@ -1,3 +1,10 @@
+{#
+  Plantilla: trabajador/productos/index.html
+  Propósito: Consulta del catálogo completo de bebidas premium con sus rangos de precio y stock consolidado.
+  Permisos: Rol Trabajador (id_rol = 4) o Admin; vista de solo lectura (sin botones para crear, editar, activar/desactivar ni eliminar productos).
+  Variables recibidas desde Flask:
+    - productos (list[dict]): productos registrados con categorias, marca, total_variantes, precio_minimo, precio_maximo, stock_total y activo.
+#}
 {% extends "trabajador/base_trabajador.html" %}
 {% block title %}Productos — Trabajador — Beer House Premium{% endblock %}
 
@@ -14,6 +21,7 @@
 </section>
 
 <section class="container">
+    {# Tabla de productos en modo consulta con enlace para ver el desglose de variantes de cada bebida #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Productos Registrados</h2>
@@ -54,6 +62,7 @@
                                 <div class="product-info">
                                     <strong>{{ prod.nombre_producto }}</strong>
                                     {% if prod.descripcion %}
+                                    {# NOTA: El `{% if prod.descripcion %}` interno está repetido innecesariamente dentro del mismo condicional. #}
                                     <small>{% if prod.descripcion %}{{ prod.descripcion[:60] }}{% if prod.descripcion|length > 60 %}...{% endif %}{% endif %}</small>
                                     {% endif %}
                                 </div>

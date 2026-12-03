@@ -1,8 +1,20 @@
-{# Vista de checkout: permite elegir o crear dirección de envío y método de pago antes de confirmar el pedido #}
+{#
+  Vista de finalización de compra y confirmación de orden (carrito/checkout.html).
+  Ruta Flask: GET / POST /carrito/checkout (función checkout en app/routes/carrito.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - items (list[dict]): ítems del carrito que conformarán el pedido.
+    - total (Decimal | float): monto total a pagar en COP (considerando precio_oferta vigente).
+    - direcciones (list[dict]): direcciones guardadas por el usuario en su cuenta.
+    - metodos_pago (list[dict]): métodos guardados filtrados a los admitidos en checkout ('Efectivo contra entrega' y 'PayPal').
+    - problemas_stock (list[str], opcional en GET): lista de mensajes de error si algún ítem excede el stock actual.
+    - paypal_disponible (bool): True si las credenciales de PayPal están configuradas en el servidor.
+    - cart_count (int, global): contador de unidades del carrito en el encabezado.
+#}
 {% extends "base.html" %}
 {% block title %}Checkout — Beer House Premium{% endblock %}
 
 {% block content %}
+{# Encabezado Hero del proceso de checkout #}
 <!-- Checkout Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -14,6 +26,7 @@
     </div>
 </section>
 
+{# Alerta preventiva si algún producto del carrito quedó sin stock suficiente antes de confirmar la orden #}
 {% if problemas_stock %}
 <section class="container">
     <div class="alert alert-danger">
@@ -27,9 +40,11 @@
 </section>
 {% endif %}
 
+{# Formulario principal de checkout protegido con csrf_token(): procesa dirección, método de pago y creación atómica del pedido #}
 <form method="POST" action="{{ url_for('carrito.checkout') }}" class="checkout-container">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="checkout-main">
+        {# Paso 1: Selección de una dirección guardada del cliente o captura de una nueva dirección de envío #}
         <!-- SECCIÓN 1: DIRECCIÓN DE ENTREGA -->
         <div class="checkout-section">
             <div class="section-header">
@@ -40,6 +55,7 @@
             {% if direcciones %}
             <div class="saved-options">
                 <p class="form-helper">Selecciona una de tus direcciones registradas:</p>
+                {# NOTA: El radio id_direccion está oculto y solo cambia al hacer clic en .option-content; si se pulsa directamente el radio visible opcion_direccion (o con teclado), id_direccion no se actualiza. #}
                 {% for dir in direcciones %}
                 <label class="option-card">
                     <input type="radio" name="opcion_direccion" value="guardada" {% if loop.first %}checked{% endif %} onchange="toggleNuevaDireccion(false)">
@@ -96,6 +112,7 @@
             </div>
         </div>
 
+        {# Paso 2: Selección de método de pago (guardado o nuevo entre Efectivo contra entrega y PayPal Sandbox) #}
         <!-- SECCIÓN 2: MÉTODO DE PAGO -->
         <div class="checkout-section">
             <div class="section-header">
@@ -326,11 +343,13 @@
         </div>
     </div>
 
+    {# Paso 3: Barra lateral con el desglose de productos, total en COP, confirmación de mayoría de edad y botón de envío #}
     <!-- SECCIÓN 3: RESUMEN Y CONFIRMACIÓN -->
     <div class="checkout-sidebar">
         <div class="summary-card">
             <h2 class="summary-title">Resumen del Pedido</h2>
 
+            {# NOTA: Cada fila muestra item.precio e item.precio * item.cantidad sin usar item.precio_oferta, mientras que 'total' sí aplica el descuento de oferta activa en carrito.py. #}
             <div class="summary-items">
                 {% for item in items %}
                 <div class="summary-row">
@@ -399,6 +418,8 @@
 </form>
 
 <script>
+// Muestra u oculta el bloque de campos para registrar una nueva dirección (#nueva-direccion-fields)
+// y marca como obligatorios (required) la dirección y la ciudad únicamente cuando se elige crear una nueva.
 function toggleNuevaDireccion(mostrar) {
     const contenedor = document.getElementById('nueva-direccion-fields');
     const inputDir = document.getElementById('linea_direccion');
@@ -412,6 +433,7 @@ function toggleNuevaDireccion(mostrar) {
     }
 }
 
+// Alterna entre el bloque de creación de un nuevo método de pago y el método guardado actualmente marcado
 function toggleNuevoPago(mostrar) {
     if (mostrar) {
         mostrarNuevoPago();
@@ -425,6 +447,7 @@ function toggleNuevoPago(mostrar) {
     }
 }
 
+// Ajusta el DOM según el tipo de pago activo: si es 'PayPal' oculta el campo de referencia de efectivo y muestra el aviso de pasarela segura
 function toggleDetallePago(tipo) {
     const contenedor = document.getElementById('detalle_pago_container');
     const noticePaypal = document.getElementById('paypal_info_notice');
@@ -437,6 +460,7 @@ function toggleDetallePago(tipo) {
     }
 }
 
+// Sincroniza los radios ocultos y el estado visual (.is-selected / aria-checked) cuando el usuario elige un método de pago guardado
 function seleccionarMetodoGuardado(elOrId, tipo) {
     let idMetodo = elOrId;
     if (elOrId && elOrId.dataset) {
@@ -471,6 +495,7 @@ function seleccionarMetodoGuardado(elOrId, tipo) {
     toggleDetallePago(tipo);
 }
 
+// Despliega las opciones para pagar con un método distinto a los guardados y activa por defecto 'Efectivo contra entrega'
 function mostrarNuevoPago() {
     // 1. Marcar opcion_pago = nuevo
     const radioNuevo = document.getElementById('opcion_pago_nuevo');
@@ -499,6 +524,7 @@ function mostrarNuevoPago() {
     seleccionarNuevoMetodo(metodoActual);
 }
 
+// Actualiza el <select id="tipo_pago"> oculto, el radio opcion_pago='nuevo' y las tarjetas visuales al elegir Efectivo o PayPal
 function seleccionarNuevoMetodo(tipo) {
     // 1. Actualizar select oculto
     const selectTipo = document.getElementById('tipo_pago');
@@ -529,6 +555,7 @@ function seleccionarNuevoMetodo(tipo) {
     toggleDetallePago(tipo);
 }
 
+// NOTA: Funciones alias redundantes mantenidas por compatibilidad; ninguna se invoca actualmente en esta plantilla.
 function seleccionarMetodoVisual(tipo) {
     seleccionarNuevoMetodo(tipo);
 }
@@ -537,6 +564,7 @@ function actualizarCardsVisuales(tipo) {
     seleccionarNuevoMetodo(tipo);
 }
 
+// Al cargar el DOM sincroniza las tarjetas visuales y campos auxiliares con el método guardado o nuevo seleccionado inicialmente
 document.addEventListener('DOMContentLoaded', function() {
     const selectTipo = document.getElementById('tipo_pago');
     const radioGuardado = document.getElementById('opcion_pago_guardado');

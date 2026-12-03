@@ -1,3 +1,17 @@
+{#
+  Plantilla: admin/reportes.html
+  Propósito: Módulo gerencial de Reportes Administrativos con gráficas interactivas (Chart.js) y exportación a CSV.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); acceso completo a indicadores financieros, ventas, top productos, inventario crítico y compras vs ventas.
+  Variables recibidas desde Flask:
+    - desde (str), hasta (str): fechas ISO (YYYY-MM-DD) del rango consultado.
+    - agrupar (str): granularidad temporal automática ('dia' hasta 62 días o 'mes' para rangos mayores).
+    - resumen (dict): métricas de ventas (total_vendido, num_pedidos, ticket_promedio).
+    - ventas_periodo (list[dict]): serie temporal con periodo, pedidos y total vendido.
+    - top_productos (list[dict]): hasta los 10 productos más vendidos con unidades e ingresos.
+    - inventario_critico (list[dict]): variantes con stock <= stock_minimo y unidades faltantes.
+    - valor_inventario (Decimal|float): valor monetario total del inventario activo.
+    - compras_vs_ventas (dict): comparativa financiera (ventas, compras, num_compras, diferencia).
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Panel Administrador — Reportes — Beer House Premium{% endblock %}
 
@@ -14,6 +28,7 @@
 </section>
 
 <section class="container">
+    {# Formulario GET para filtrar todos los reportes por rango de fechas o volver rápidamente al mes actual #}
     <!-- FILTRO DE FECHAS -->
     <div class="admin-filters">
         <form method="GET" action="{{ url_for('admin.reportes') }}" class="filter-form">
@@ -36,6 +51,7 @@
         </form>
     </div>
 
+    {# Tarjetas KPI con el resumen financiero de ventas efectivas en el período y botón para descargar CSV #}
     <!-- (a) TARJETAS DE RESUMEN DE VENTAS -->
     <div class="admin-section">
         <div class="admin-section-header">
@@ -99,6 +115,7 @@
         {% endif %}
     </div>
 
+    {# Lienzo para la gráfica de barras verticales de evolución de ingresos por día o mes #}
     <!-- (b) GRÁFICA DE BARRAS DE VENTAS POR PERÍODO -->
     <div class="admin-section">
         <div class="admin-section-header">
@@ -122,6 +139,7 @@
         {% endif %}
     </div>
 
+    {# Ranking de los 10 productos con mayor rotación combinando tabla detallada y gráfica de barras horizontales #}
     <!-- (c) TOP 10 PRODUCTOS MÁS VENDIDOS: TABLA + GRÁFICA DE BARRAS HORIZONTALES -->
     <div class="admin-section">
         <div class="admin-section-header">
@@ -170,6 +188,7 @@
         {% endif %}
     </div>
 
+    {# Sección de valoración del inventario actual y tabla de variantes con stock igual o menor al mínimo #}
     <!-- (d) INVENTARIO CRÍTICO: TABLA CON EL VALOR TOTAL DEL INVENTARIO -->
     <div class="admin-section">
         <div class="admin-section-header">
@@ -246,12 +265,14 @@
             </table>
         </div>
         {% else %}
+        {# NOTA: El inventario crítico refleja el stock actual (no depende del filtro de fechas), pero aquí muestra el texto genérico "No hay datos en este período". #}
         <div class="empty-state-admin">
             <p>No hay datos en este período</p>
         </div>
         {% endif %}
     </div>
 
+    {# Tarjetas comparativas entre ingresos por ventas y gastos en compras a proveedores durante el período #}
     <!-- (e) COMPRAS VS VENTAS -->
     <div class="admin-section">
         <div class="admin-section-header">
@@ -318,7 +339,9 @@
 <!-- Chart.js local (UMD 4.4.x) -->
 <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
 <script>
+// Función autoejecutable que inicializa las gráficas de Chart.js usando los datos serializados desde Flask
 (function () {
+    // Se inyectan los arreglos de Python como JSON seguro para consumirlos en JavaScript
     const ventasPeriodo = {{ ventas_periodo|tojson }};
     const topProductos = {{ top_productos|tojson }};
 
@@ -330,6 +353,7 @@
     const borderSubtle = 'rgba(255, 255, 255, 0.08)';
 
     // (b) Gráfica de barras: Ventas por período
+    // Construye una gráfica de barras verticales mostrando cuánto se vendió en cada día o mes y cuántos pedidos hubo en el tooltip
     const canvasVentas = document.getElementById('chartVentasPeriodo');
     if (canvasVentas && typeof Chart !== 'undefined' && ventasPeriodo.length > 0) {
         new Chart(canvasVentas, {
@@ -354,6 +378,7 @@
                     },
                     tooltip: {
                         callbacks: {
+                            // Formatea el tooltip en pesos colombianos e incluye la cantidad de pedidos de esa barra
                             label: function (ctx) {
                                 const fila = ventasPeriodo[ctx.dataIndex];
                                 const monto = Number(ctx.parsed.y || 0).toLocaleString('es-CO');
@@ -371,6 +396,7 @@
                         beginAtZero: true,
                         ticks: {
                             color: textSecondary,
+                            // Agrega el signo $ y separadores de miles a los valores del eje vertical
                             callback: function (value) {
                                 return '$' + Number(value).toLocaleString('es-CO');
                             }
@@ -383,6 +409,7 @@
     }
 
     // (c) Gráfica de barras horizontales: Top 10 productos por unidades
+    // Usa `indexAxis: 'y'` para que los nombres largos de los productos se lean cómodamente en horizontal
     const canvasTop = document.getElementById('chartTopProductos');
     if (canvasTop && typeof Chart !== 'undefined' && topProductos.length > 0) {
         new Chart(canvasTop, {
@@ -408,6 +435,7 @@
                     },
                     tooltip: {
                         callbacks: {
+                            // Muestra al pasar el mouse tanto las unidades vendidas como el ingreso generado por ese producto
                             label: function (ctx) {
                                 const prod = topProductos[ctx.dataIndex];
                                 const ingresos = prod ? Number(prod.ingresos).toLocaleString('es-CO') : '0';

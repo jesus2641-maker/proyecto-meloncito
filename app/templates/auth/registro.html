@@ -1,4 +1,13 @@
-{# Formulario de registro de clientes: valida datos, mayoría de edad (18+) y csrf_token en auth.registro #}
+{#
+  Vista de registro de nuevos clientes (auth/registro.html).
+  Ruta Flask: GET / POST /auth/registro (función registro en app/routes/auth.py).
+  Variables recibidas desde Flask:
+    - min_password (int): longitud mínima exigida para la contraseña (MIN_PASSWORD_LENGTH).
+    - fecha_max (datetime.date): fecha máxima permitida en el selector de nacimiento (hoy menos 18 años).
+    - form_data (ImmutableMultiDict, opcional en POST con errores): valores enviados previamente para repoblar los campos.
+    - errores (dict, opcional en POST con errores): mensajes de validación por campo ('nombre', 'apellido', 'email', 'telefono', 'fecha_nacimiento', 'password').
+    - cart_count (int, global): contador de ítems en el carrito.
+#}
 {% extends "base.html" %}
 {% block title %}Registro — Beer House Premium{% endblock %}
 {% block content %}
@@ -131,6 +140,7 @@
         font-weight: 400;
     }
 </style>
+{# Encabezado Hero de bienvenida para la creación de una cuenta de cliente #}
 <!-- Registration Hero Section -->
 <section class="auth-hero">
     <div class="container">
@@ -142,9 +152,11 @@
     </div>
 </section>
 
+{# Sección principal dividida en dos columnas: beneficios para miembros y formulario de registro #}
 <!-- Registration Section -->
 <section class="container">
     <div class="auth-container">
+        {# Columna informativa con las ventajas de crear cuenta y enlace directo a iniciar sesión #}
         <!-- Benefits Side -->
         <div class="auth-benefits">
             <h2 class="auth-benefits-title">Beneficios Exclusivos</h2>
@@ -209,6 +221,7 @@
             </div>
         </div>
         
+        {# Tarjeta del formulario POST hacia auth.registro con token CSRF, repoblado de datos y errores por campo #}
         <!-- Registration Form Side -->
         <div class="auth-form-wrapper">
             <div class="auth-form-card">
@@ -242,6 +255,7 @@
                         {% endif %}
                     </div>
                     
+                    {# Campo de teléfono celular colombiano opcional con prefijo visual +57 y filtro de 10 dígitos iniciando en 3 #}
                     <div class="form-group">
                         <label class="form-label" for="telefono">Teléfono</label>
                         <div class="input-group">
@@ -263,6 +277,7 @@
                         {% endif %}
                     </div>
                     
+                    {# Verificación de mayoría de edad (18+): restringe en HTML el atributo max usando fecha_max calculada en el servidor #}
                     <div class="form-group">
                         <label class="form-label" for="fecha_nacimiento">Fecha de nacimiento</label>
                         <input type="date" name="fecha_nacimiento" id="fecha_nacimiento" value="{{ form_data.get('fecha_nacimiento', '') if form_data else '' }}" required class="form-input{% if errores and errores.get('fecha_nacimiento') %} is-invalid{% endif %}"{% if fecha_max %} max="{{ fecha_max.isoformat() }}"{% endif %}>
@@ -295,6 +310,7 @@
                         {% endif %}
                     </div>
                     
+                    {# NOTA: El checkbox de aceptación solo se valida en el navegador (required) pues no tiene atributo name, y los enlaces de términos y privacidad apuntan a href="#". #}
                     <div class="form-group">
                         <label class="checkbox-label">
                             <input type="checkbox" required>
@@ -311,6 +327,7 @@
                     </button>
                 </form>
                 
+                {# NOTA: El botón de registro con "Google" es únicamente decorativo y no cuenta con integración OAuth ni acción asociada. #}
                 <div class="auth-social">
                     <p class="auth-social-text">O regístrate con</p>
                     <div class="social-buttons">
@@ -328,6 +345,8 @@
 </section>
 
 <script>
+// Filtra la pulsación de teclas (onkeypress) en el campo teléfono:
+// bloquea letras/símbolos y exige que el primer dígito escrito en la posición 0 sea '3'.
 // Validación estricta para teléfono celular colombiano
 function soloNumerosTelefono(event) {
     const key = event.key;
@@ -349,6 +368,8 @@ function soloNumerosTelefono(event) {
     return true;
 }
 
+// Normaliza el valor del input teléfono en cada cambio (oninput), útil cuando el usuario pega texto:
+// elimina no-dígitos, descarta prefijos que no inicien en '3' y recorta a un máximo de 10 caracteres.
 function limpiarTelefonoColombiano(input) {
     // Eliminar cualquier caracter que no sea dígito
     let valor = input.value.replace(/\D/g, '');
@@ -363,6 +384,8 @@ function limpiarTelefonoColombiano(input) {
     input.value = valor;
 }
 
+// Conecta los botones .btn-toggle-password para conmutar el campo de contraseña entre 'password' y 'text',
+// alternando los íconos SVG (.icon-eye-open / .icon-eye-closed) y los textos accesibles aria-label y title.
 // Alternar visibilidad de contraseña (Vanilla JS, compatible con móvil y escritorio)
 function inicializarTogglePasswords() {
     const toggleButtons = document.querySelectorAll('.btn-toggle-password');
@@ -394,6 +417,7 @@ function inicializarTogglePasswords() {
     });
 }
 
+// Inicializa el toggle de contraseña al cargarse el DOM o de inmediato si el documento ya está interactivo
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', inicializarTogglePasswords);
 } else {

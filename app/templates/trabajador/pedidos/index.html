@@ -1,3 +1,12 @@
+{#
+  Plantilla: trabajador/pedidos/index.html
+  Propósito: Listado operativo de todos los pedidos con filtros por estado y selector rápido de avance.
+  Permisos: Rol Trabajador (id_rol = 4) o Admin; consulta todas las órdenes y avanza su estado operativo sin permiso para cancelar pedidos (estado 5 bloqueado).
+  Variables recibidas desde Flask:
+    - pedidos (list[dict]): lista de pedidos registrados o filtrados por estado.
+    - estados (list[dict]): catálogo de estados para los filtros superiores y el selector de cada fila.
+    - filtro_actual (str|None): estado seleccionado actualmente en los parámetros GET.
+#}
 {% extends "trabajador/base_trabajador.html" %}
 {% block title %}Pedidos — Trabajador — Beer House Premium{% endblock %}
 
@@ -13,6 +22,7 @@
 </section>
 
 <section class="container my-4">
+    {# Chips de filtro rápido para consultar todos los pedidos o filtrarlos por un estado específico #}
     <!-- FILTROS POR ESTADO -->
     <div class="admin-filter-bar">
         <span class="filter-label">Filtrar por estado:</span>
@@ -24,6 +34,7 @@
         {% endfor %}
     </div>
 
+    {# Tabla de pedidos con formulario inline POST + CSRF para actualizar el estado sin salir del listado #}
     <div class="admin-section mt-0 mb-5" style="width: 100%; max-width: 100%;">
         <div class="admin-section-header">
             <h2>Todos los Pedidos</h2>
@@ -55,6 +66,7 @@
                             {% set permitidos = {1: (1, 2), 2: (2, 3), 3: (3, 4)}.get(ped.id_estado, (ped.id_estado,)) %}
                             <form method="POST" action="{{ url_for('trabajador.cambiar_estado_pedido', id_pedido=ped.id_pedido) }}" class="inline-form d-inline-flex align-items-center">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                {# NOTA: Aquí se envía `request.path` en vez de `request.full_path` (como sí hace `admin/pedidos/index.html`), por lo que al cambiar el estado se pierde el filtro `?estado=...` activo. #}
                                 <input type="hidden" name="next" value="{{ request.path }}">
                                 <select name="id_estado" onchange="this.form.submit()" class="status-select form-select form-select-sm" style="width: auto; min-width: 130px; white-space: nowrap;">
                                     {% for est in estados if est.id_estado in permitidos %}

@@ -1,8 +1,23 @@
-{# Vista de pago con PayPal: carga el SDK de PayPal y llama a /pagos/paypal/.../crear-orden y capturar-orden vía fetch #}
+{#
+  Vista de pago en línea con PayPal Orders v2 (pagos/paypal.html).
+  Ruta Flask: GET /pagos/paypal/<int:id_pedido> (función paypal_checkout en app/routes/pagos.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - pedido (dict): información del pedido reservado pendiente de pago (id_pedido, total, fecha_pedido, usuario_nombre, dirección).
+    - detalles (list[dict]): líneas de productos incluidos en el pedido.
+    - pago (dict | None): registro asociado en la tabla pagos.
+    - paypal_client_id (str | None): Client ID público de la app en PayPal Developer para cargar el JS SDK.
+    - paypal_currency (str): código ISO de moneda configurado para el cobro en PayPal (ej. 'USD').
+    - paypal_activo (bool): indica si las credenciales de PayPal están completas en el servidor.
+    - tasa_cop_usd (Decimal | float | None): tasa de cambio COP -> USD aplicada a la orden.
+    - monto_usd (Decimal | float | None): importe convertido a dólares que se cobrará en PayPal.
+    - cart_count (int, global): unidades actuales en el carrito.
+#}
 {% extends "base.html" %}
 {% block title %}Pagar con PayPal — Pedido #{{ pedido.id_pedido }} — Beer House{% endblock %}
 
 {% block content %}
+{# Encabezado superior con el número de orden y el monto total en pesos colombianos #}
+{# NOTA: Utiliza la clase de estilos .admin-hero en una pantalla pública de pago para clientes. #}
 <section class="admin-hero">
     <div class="container">
         <div class="admin-hero-content">
@@ -14,6 +29,7 @@
 </section>
 
 <section class="container" style="padding-top: 30px; padding-bottom: 60px;">
+    {# Aviso informativo sobre la vigencia de 30 minutos de la reserva de inventario del pedido #}
     <!-- Banner de Advertencia / Información de tiempo -->
     <div class="alert alert-info" style="margin-bottom: 24px;">
         <div style="display: flex; align-items: center; gap: 10px;">
@@ -25,6 +41,7 @@
         </div>
     </div>
 
+    {# Banner dinámico de error (oculto por defecto): se muestra desde JS si falla la creación o captura de la orden en PayPal #}
     <!-- Banner de Error dinámico -->
     <div id="paypal-error-banner" class="alert alert-danger" style="display: none; margin-bottom: 24px;">
         <div style="display: flex; align-items: flex-start; gap: 12px; width: 100%;">
@@ -41,6 +58,7 @@
         </div>
     </div>
 
+    {# Banner de pago pausado: aparece cuando el usuario cierra la ventana emergente de PayPal e incluye formulario POST con csrf_token() para cancelar #}
     <!-- Banner de Cancelación por el Usuario -->
     <div id="paypal-cancel-banner" class="alert alert-warning" style="display: none; margin-bottom: 24px;">
         <div style="display: flex; align-items: flex-start; gap: 12px; width: 100%;">
@@ -63,6 +81,8 @@
         </div>
     </div>
 
+    {# Banner de respaldo cuando el SDK externo de PayPal no puede cargarse por falta de conexión o credenciales #}
+    {# NOTA: El enlace "Volver al Checkout..." dirige a carrito.checkout, pero como el pedido ya fue creado y el carrito vaciado, carrito.checkout redirigirá al carrito vacío mientras este pedido sigue pendiente en Mis Pedidos. #}
     <!-- Banner de Fallback Offline / SDK no cargado -->
     <div id="paypal-sdk-fallback" style="display: none; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; padding: 18px 22px; border-radius: 8px; margin-bottom: 24px;">
         <h4 style="margin: 0 0 8px 0; color: #fff;">No se pudo conectar con PayPal</h4>
@@ -74,6 +94,7 @@
     </div>
 
     <div class="row g-4" style="display: flex; flex-wrap: wrap;">
+        {# Columna izquierda: resumen detallado de entrega, tabla de ítems del pedido y conversión de COP a USD #}
         <!-- COLUMNA IZQUIERDA: RESUMEN DE LA ORDEN -->
         <div class="col-12 col-lg-7" style="flex: 1 1 340px; min-width: 0;">
             <div class="card" style="background: #141414; border: 1px solid rgba(197, 160, 89, 0.25); border-radius: 12px; padding: 24px;">
@@ -133,6 +154,7 @@
                 </div>
 
                 <div style="border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 16px;">
+                    {# NOTA: El importe total en COP se imprime duplicado en ambos extremos de la misma fila (en el texto izquierdo y en el strong derecho). #}
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
                         <span style="font-size: 1.1rem; color: #e5e7eb;">Total: ${{ "{:,.0f}".format(pedido.total) }} COP</span>
                         <strong style="font-size: 1.4rem; color: #fff;">${{ "{:,.0f}".format(pedido.total) }} COP</strong>
@@ -147,6 +169,7 @@
             </div>
         </div>
 
+        {# Columna derecha: contenedor donde se montan los botones del SDK de PayPal, spinner de carga y formulario de cancelación del pedido #}
         <!-- COLUMNA DERECHA: BOTONES DE PAYPAL -->
         <div class="col-12 col-lg-5" style="flex: 1 1 320px; min-width: 0;">
             <div class="card" style="background: #141414; border: 1px solid rgba(197, 160, 89, 0.25); border-radius: 12px; padding: 24px; position: relative;">
@@ -199,8 +222,10 @@
 }
 </style>
 
+{# Scripts de carga del SDK oficial de PayPal y comunicación asíncrona AJAX (fetch) con los endpoints de pagos en Flask #}
 <!-- Inyección del SDK de PayPal -->
 <script>
+// Activa el banner de contingencia (#paypal-sdk-fallback) y oculta el contenedor de botones si falla la descarga del SDK de PayPal
 function handleSdkLoadError() {
     const fallback = document.getElementById('paypal-sdk-fallback');
     const container = document.getElementById('paypal-button-container');
@@ -208,6 +233,7 @@ function handleSdkLoadError() {
     if (container) container.style.display = 'none';
 }
 
+// Temporizador de respaldo: si transcurridos 10 segundos desde window.load el objeto global 'paypal' no existe, muestra el aviso de error
 // Timeout de seguridad si el script no carga en 10s
 window.addEventListener('load', function() {
     setTimeout(function() {
@@ -218,6 +244,7 @@ window.addEventListener('load', function() {
 });
 </script>
 
+{# Carga condicional del SDK JS de PayPal solo si existe paypal_client_id configurado; en caso contrario activa el fallback al cargar el DOM #}
 {% if paypal_client_id %}
 <script src="https://www.paypal.com/sdk/js?client-id={{ paypal_client_id }}&currency={{ paypal_currency }}&intent=capture" onerror="handleSdkLoadError()"></script>
 {% else %}
@@ -228,18 +255,22 @@ window.addEventListener('DOMContentLoaded', handleSdkLoadError);
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Si el SDK externo de PayPal no cargó, se aborta la inicialización de botones (el fallback visual se encarga de avisar)
     if (typeof paypal === 'undefined') {
         return;
     }
 
+    // Obtiene el token CSRF inyectado por Flask-WTF en <meta name="csrf-token"> (base.html) para enviarlo como cabecera X-CSRFToken en fetch
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
 
+    // Referencias a elementos del DOM para banners de estado y capa de carga (spinner)
     const errorBanner = document.getElementById('paypal-error-banner');
     const errorText = document.getElementById('paypal-error-text');
     const cancelBanner = document.getElementById('paypal-cancel-banner');
     const loadingOverlay = document.getElementById('paypal-loading-overlay');
 
+    // Actualiza el DOM mostrando el banner rojo con el detalle del fallo, lanza notificación toast y desplaza la ventana hacia el mensaje
     function mostrarError(mensaje) {
         const msg = mensaje || 'Ocurrió un error inesperado al procesar el pago.';
         if (errorText) errorText.textContent = msg;
@@ -249,17 +280,20 @@ document.addEventListener('DOMContentLoaded', function() {
         window.scrollTo({ top: errorBanner ? errorBanner.offsetTop - 30 : 0, behavior: 'smooth' });
     }
 
+    // Oculta los banners de error y cancelación antes de iniciar un nuevo intento de pago
     function ocultarErrores() {
         if (errorBanner) errorBanner.style.display = 'none';
         if (cancelBanner) cancelBanner.style.display = 'none';
     }
 
+    // Muestra u oculta el overlay semitransparente (#paypal-loading-overlay) para bloquear interacciones mientras se captura el cobro
     function setLoading(activo) {
         if (loadingOverlay) {
             loadingOverlay.style.display = activo ? 'flex' : 'none';
         }
     }
 
+    // Configura y renderiza el componente oficial de botones inteligentes de PayPal dentro de #paypal-button-container
     paypal.Buttons({
         style: {
             layout: 'vertical',
@@ -269,6 +303,9 @@ document.addEventListener('DOMContentLoaded', function() {
             height: 48
         },
 
+        // Paso 1 (AJAX createOrder): solicita al backend Flask (POST /pagos/paypal/<id_pedido>/crear) crear la orden en PayPal Orders v2.
+        // Envía el token CSRF en el header 'X-CSRFToken'. El servidor responde JSON {"id": "<paypal_order_id>"} (HTTP 200) o {"error": "..."}.
+        // Retorna el ID de la orden al SDK de PayPal para abrir la ventana de autorización, o muestra el error en el DOM si falla.
         createOrder: function(data, actions) {
             ocultarErrores();
             return fetch("{{ url_for('pagos.crear_orden', id_pedido=pedido.id_pedido) }}", {
@@ -298,6 +335,11 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         },
 
+        // Paso 2 (AJAX onApprove): se ejecuta cuando el comprador autoriza el pago en el popup de PayPal.
+        // Activa el overlay de carga y envía POST a /pagos/paypal/<id_pedido>/capturar con 'X-CSRFToken' y JSON {"orderID": data.orderID}.
+        // El servidor captura los fondos en PayPal y responde JSON:
+        //   - HTTP 422 con {"reintentar": true, "error": "..."} si el medio fue rechazado (INSTRUMENT_DECLINED), reiniciando el popup con actions.restart().
+        //   - HTTP 200 con {"ok": true, "redirect": "<url_confirmacion>"} al completar el pago, redirigiendo el navegador al comprobante del pedido.
         onApprove: function(data, actions) {
             ocultarErrores();
             setLoading(true);
@@ -318,17 +360,20 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
             })
             .then(function(resp) {
+                // Caso recuperable: tarjeta rechazada por el banco emisor; permite elegir otro medio en PayPal
                 if (resp.data && resp.data.reintentar) {
                     setLoading(false);
                     mostrarError(resp.data.error || "El medio de pago fue declinado. Por favor selecciona otra tarjeta.");
                     return actions.restart();
                 }
 
+                // Error no recuperable reportado por el backend durante la captura
                 if (!resp.ok || !resp.data.ok) {
                     setLoading(false);
                     throw new Error((resp.data && resp.data.error) || "Error al capturar el pago en PayPal");
                 }
 
+                // Pago capturado y pedido confirmado: redirige a la página de confirmación del pedido
                 if (resp.data.redirect) {
                     window.location.href = resp.data.redirect;
                 } else {
@@ -341,6 +386,7 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         },
 
+        // Si el usuario cierra la ventana emergente de PayPal sin aprobar, quita el spinner y despliega el banner amarillo (#paypal-cancel-banner)
         onCancel: function(data) {
             setLoading(false);
             if (cancelBanner) {
@@ -349,6 +395,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         },
 
+        // Captura errores inesperados propios del SDK de PayPal y actualiza el banner de error en la interfaz
         onError: function(err) {
             setLoading(false);
             mostrarError("Ocurrió un inconveniente con el servicio de PayPal. Si el problema persiste, elige Efectivo contra entrega.");

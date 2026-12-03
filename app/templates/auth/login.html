@@ -1,4 +1,10 @@
-{# Formulario de inicio de sesión: envía correo, contraseña y csrf_token a auth.login #}
+{#
+  Vista de inicio de sesión de usuarios (auth/login.html).
+  Ruta Flask: GET / POST /auth/login (función login en app/routes/auth.py).
+  Variables recibidas desde Flask:
+    - No recibe variables locales específicas; muestra alertas mediante mensajes flash globales (validación de correo,
+      límite de intentos por IP/correo, cuenta inactiva o credenciales inválidas) y utiliza csrf_token() y cart_count globales.
+#}
 {% extends "base.html" %}
 {% block title %}Iniciar Sesión — Beer House Premium{% endblock %}
 {% block content %}
@@ -76,6 +82,7 @@
         border-color: var(--gold-primary);
     }
 </style>
+{# Encabezado Hero de bienvenida para el acceso de clientes, trabajadores y administradores #}
 <!-- Login Hero Section -->
 <section class="auth-hero">
     <div class="container">
@@ -87,6 +94,7 @@
     </div>
 </section>
 
+{# Contenedor central con la tarjeta del formulario de autenticación #}
 <!-- Login Section -->
 <section class="container">
     <div class="auth-container auth-container-centered">
@@ -96,6 +104,7 @@
                 <h2 class="auth-form-title">Iniciar Sesión</h2>
                 <p class="auth-form-subtitle">Ingresa tus credenciales para acceder a tu cuenta.</p>
                 
+                {# Formulario POST hacia auth.login protegido con csrf_token(); redirige según id_rol al autenticar #}
                 <form method="POST" class="auth-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="form-group">
@@ -120,6 +129,7 @@
                         </div>
                     </div>
                     
+                    {# NOTA: El checkbox "Recordarme" no tiene atributo name ni es procesado en auth.login (la sesión siempre se marca session.permanent = True). #}
                     <div class="form-group form-group-checkbox" style="justify-content: flex-start; margin-bottom: 1.25rem;">
                         <label class="checkbox-label">
                             <input type="checkbox">
@@ -137,6 +147,8 @@
                     </button>
                 </form>
                 
+                {# Sección visual de inicio de sesión social y enlace hacia el formulario de registro #}
+                {# NOTA: El botón "Google" no tiene atributo type="button", manejador onclick ni ruta OAuth implementada en el backend. #}
                 <div class="auth-social">
                     <p class="auth-social-text">O continúa con</p>
                     <div class="social-buttons">
@@ -158,6 +170,9 @@
 </section>
 
 <script>
+// Inicializa los botones para mostrar/ocultar la contraseña en el formulario:
+// recorre cada .btn-toggle-password, alterna el atributo type del <input> entre 'password' y 'text',
+// conmuta la visibilidad (d-none) de los íconos SVG de ojo abierto/cerrado y actualiza aria-label/title.
 // Alternar visibilidad de contraseña (Vanilla JS, compatible con móvil y escritorio)
 function inicializarTogglePasswords() {
     const toggleButtons = document.querySelectorAll('.btn-toggle-password');
@@ -172,6 +187,7 @@ function inicializarTogglePasswords() {
             const eyeOpen = button.querySelector('.icon-eye-open');
             const eyeClosed = button.querySelector('.icon-eye-closed');
 
+            // Si está oculta, pasa a texto plano y muestra el ícono de ojo tachado; de lo contrario la vuelve a ocultar
             if (input.type === 'password') {
                 input.type = 'text';
                 if (eyeOpen) eyeOpen.classList.add('d-none');
@@ -189,6 +205,7 @@ function inicializarTogglePasswords() {
     });
 }
 
+// Ejecuta la inicialización en cuanto el DOM esté listo (o de inmediato si ya terminó de cargar)
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', inicializarTogglePasswords);
 } else {

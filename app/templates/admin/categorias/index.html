@@ -1,3 +1,10 @@
+{#
+  Plantilla: admin/categorias/index.html
+  Propósito: Gestión completa (CRUD mediante modales) de las categorías de bebidas del catálogo.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite crear, editar y eliminar categorías sin productos vinculados.
+  Variables recibidas desde Flask:
+    - categorias (list[dict]): listado de categorías con id_categoria, nombre_categoria, descripcion, imagen_url y total_productos.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Gestión de Categorías — Admin — Beer House Premium{% endblock %}
 {% block admin_content %}
@@ -13,6 +20,7 @@
 </section>
 
 <section class="container">
+    {# Botón principal para abrir el modal de creación de nueva categoría #}
     <div class="admin-actions">
         <button type="button" class="btn btn-primary" onclick="abrirModalNueva()">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -23,6 +31,7 @@
         </button>
     </div>
 
+    {# Tabla de categorías registradas con conteo de productos y botones para editar o eliminar #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Categorías Registradas</h2>
@@ -67,11 +76,14 @@
     </div>
 </section>
 
+{# Formulario POST oculto con token CSRF que se envía por JavaScript al confirmar la eliminación de una categoría #}
 <!-- Formulario oculto para eliminar categoría -->
 <form id="formEliminarCategoria" method="POST" style="display: none;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 </form>
 
+{# Modal con formulario POST y CSRF para crear una nueva categoría #}
+{# NOTA: Aunque `admin.nueva_categoria` y `admin.editar_categoria` en Flask soportan `request.files.get("imagen_file")` para Cloudinary, estos modales solo incluyen campo `imagen_url` y carecen de `enctype="multipart/form-data"` e `<input type="file">`. #}
 <!-- Modal de Nueva Categoría -->
 <div id="modalNueva" class="modal-overlay">
     <div class="modal-container">
@@ -106,6 +118,7 @@
     </div>
 </div>
 
+{# Modal con formulario POST y CSRF para modificar los datos de una categoría existente #}
 <!-- Modal de Edición -->
 <div id="modalEditar" class="modal-overlay">
     <div class="modal-container">
@@ -140,16 +153,19 @@
 </div>
 
 <script>
+// Limpia el formulario, muestra el modal de nueva categoría y enfoca el campo de nombre
 function abrirModalNueva() {
     document.getElementById('formNuevaCategoria').reset();
     document.getElementById('modalNueva').classList.add('modal-open');
     document.getElementById('nombre_categoria_nueva').focus();
 }
 
+// Oculta el modal de creación de categoría
 function cerrarModalNueva() {
     document.getElementById('modalNueva').classList.remove('modal-open');
 }
 
+// Carga los atributos data-* del botón pulsado dentro de los inputs del modal de edición y lo abre
 function abrirModalEditar(btn) {
     document.getElementById('editIdCategoria').value = btn.dataset.id || '';
     document.getElementById('editNombreCategoria').value = btn.dataset.nombre || '';
@@ -158,15 +174,18 @@ function abrirModalEditar(btn) {
     document.getElementById('modalEditar').classList.add('modal-open');
 }
 
+// Oculta el modal de edición de categoría
 function cerrarModalEditar() {
     document.getElementById('modalEditar').classList.remove('modal-open');
 }
 
+// Construye dinámicamente la ruta de edición con el ID de la categoría y envía el formulario POST
 function guardarEdicion() {
     document.getElementById('formEditarCategoria').action = "/admin/categorias/" + document.getElementById('editIdCategoria').value + "/editar";
     document.getElementById('formEditarCategoria').submit();
 }
 
+// Solicita confirmación mediante el modal global `showConfirm` antes de enviar la petición POST de borrado
 function confirmarEliminarCategoria(btn) {
     const id = btn.dataset.id;
     const nombre = btn.dataset.nombre || '';
@@ -195,6 +214,7 @@ document.getElementById('modalNueva').addEventListener('click', function(e) {
     }
 });
 
+// NOTA: El listener de la tecla `Escape` solo cierra `#modalNueva`, pero omite cerrar `#modalEditar` si este se encuentra abierto.
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape' && document.getElementById('modalNueva').classList.contains('modal-open')) {
         cerrarModalNueva();

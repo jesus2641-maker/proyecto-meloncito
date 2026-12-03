@@ -1,6 +1,13 @@
+{#
+  Vista informativa institucional "Sobre Nosotros" (nosotros.html).
+  Ruta Flask: GET /nosotros (función nosotros en app/__init__.py).
+  Variables recibidas desde Flask:
+    - No recibe variables locales desde la ruta; utiliza únicamente el contexto global (session, cart_count).
+#}
 {% extends "base.html" %}
 {% block title %}Nosotros — Beer House Premium{% endblock %}
 {% block content %}
+{# Encabezado Hero con la presentación institucional de Beer House #}
 <!-- About Hero Section -->
 <section class="about-hero">
     <div class="container">
@@ -17,6 +24,7 @@
     </div>
 </section>
 
+{# Sección de historia corporativa: reseña el origen de Beer House y su proceso de selección de etiquetas #}
 <!-- Story Section -->
 <section class="about-section about-story-section">
     <div class="container">
@@ -50,6 +58,7 @@
     </div>
 </section>
 
+{# Sección de valores corporativos: presenta los 3 pilares de la marca (Autenticidad, Excelencia y Comunidad) #}
 <!-- Values Section -->
 <section class="about-section about-values-section">
     <div class="container">
@@ -95,6 +104,7 @@
     </div>
 </section>
 
+{# Sección de contacto directo: muestra ubicación física, teléfono, correo electrónico y un formulario de consulta #}
 <!-- Contact Section -->
 <section class="about-section about-contact-section">
     <div class="container">
@@ -138,6 +148,7 @@
                 </div>
 
                 <div class="about-contact-form-card">
+                    {# NOTA: Formulario únicamente demostrativo: no define method="POST", action, csrf_token() ni atributos name en los inputs, por lo que al enviarse recarga /nosotros por GET sin enviar datos al servidor. #}
                     <form class="contact-form about-contact-form">
                         <div class="form-group">
                             <label class="form-label" for="about-contact-name">Nombre</label>

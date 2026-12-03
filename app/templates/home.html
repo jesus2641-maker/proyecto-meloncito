@@ -1,3 +1,11 @@
+{#
+  Vista principal de inicio de la tienda (home.html).
+  Ruta Flask: GET / (función inicio en app/__init__.py).
+  Variables recibidas desde Flask:
+    - categorias (list[dict]): listado de categorías disponibles consultadas con Categoria.listar().
+    - productos_destacados (list[dict]): hasta 3 productos activos agrupados con su precio_minimo calculado entre variantes.
+    - cart_count (int, global): cantidad de unidades en el carrito del usuario en sesión.
+#}
 {% extends "base.html" %}
 {% block title %}Inicio — Beer House Premium Spirits{% endblock %}
 {% block content %}
@@ -747,6 +755,7 @@
     }
 </style>
 
+{# Sección Hero de portada: presenta el mensaje principal de la marca, botones hacia catálogo/ofertas y sellos de garantía #}
 <!-- Hero Section -->
 <section class="hero home-hero">
     <div class="hero-bg"></div>
@@ -790,6 +799,7 @@
     </div>
 </section>
 
+{# Sección de vista previa de categorías: renderiza hasta 4 tarjetas de categorías o un estado vacío si no hay registros #}
 <!-- Categories Preview Section -->
 <section class="home-section">
     <div class="container">
@@ -823,6 +833,7 @@
                         {{ cat.descripcion[:85] if cat.descripcion else 'Selección especial de etiquetas escogidas por su carácter y origen.' }}{% if cat.descripcion and cat.descripcion|length > 85 %}...{% endif %}
                     </p>
                     <div class="home-card-footer">
+                        {# NOTA: Este enlace apunta al listado general categorias.index en lugar de filtrar el catálogo por cat.id_categoria como hace categorias.html. #}
                         <a href="{{ url_for('categorias.index') }}" class="btn btn-outline home-card-btn">
                             Explorar Categoría
                         </a>
@@ -843,6 +854,7 @@
     </div>
 </section>
 
+{# Panel de productos destacados: muestra hasta 3 licores con su marca, categoría, precio mínimo ("Desde") y enlace al detalle #}
 <!-- Featured Products Section -->
 <section class="home-featured-section">
     <div class="container">
@@ -919,6 +931,7 @@
     </div>
 </section>
 
+{# Sección institucional resumida ("Nuestra Historia"): destaca la trayectoria de Beer House, pilares de calidad y enlace a /nosotros #}
 <!-- Storytelling Section -->
 <section class="home-section">
     <div class="container">
@@ -975,6 +988,7 @@
     </div>
 </section>
 
+{# Banner promocional inferior: invita al visitante a consultar los descuentos vigentes en la ruta /ofertas #}
 <!-- Special Offers Banner Section -->
 <section class="home-promo-section">
     <div class="container">

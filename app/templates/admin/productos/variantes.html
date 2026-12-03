@@ -1,3 +1,11 @@
+{#
+  Plantilla: admin/productos/variantes.html
+  Propósito: Administración de presentaciones/variantes (precio, stock, stock mínimo y SKU) de un producto específico.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite crear, editar inline y eliminar variantes sin pedidos previos.
+  Variables recibidas desde Flask:
+    - producto (dict): datos generales del producto padre (id_producto, nombre_producto, marca, categorias).
+    - variantes (list[dict]): lista de presentaciones registradas para este producto.
+#}
 {% extends "admin/base_admin.html" %}
 {% set admin_section = 'productos' %}
 {% block title %}Variantes de {{ producto.nombre_producto }} — Admin — Beer House Premium{% endblock %}
@@ -32,12 +40,15 @@
         </a>
     </div>
 
+    {# Tabla editable inline para actualizar presentación, precio, stock, stock mínimo y SKU de cada variante existente #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Variantes Registradas ({{ variantes|length }})</h2>
         </div>
 
         {% if variantes %}
+        {# NOTA: `<thead>` declara 6 columnas (`<th>`), pero cada fila `<tr>` del `<tbody>` genera 7 celdas (`<td>` para Guardar + `<td>` adicional para Eliminar). #}
+        {# NOTA: HTML5 inválido: `<form>` está anidado directamente como hijo de `<tr>` envolviendo etiquetas `<td>` (`<tr><form><td>...</td></form></tr>`), lo cual no es permitido por la especificación de tablas HTML5. #}
         <div class="admin-table-container">
             <table class="admin-table">
                 <thead>
@@ -95,6 +106,7 @@
         {% endif %}
     </div>
 
+    {# Formulario POST con token CSRF para agregar una nueva presentación al producto actual #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>+ Nueva Variante</h2>
@@ -139,6 +151,7 @@
     </div>
 </section>
 
+{# Formulario POST oculto con token CSRF e ID del producto padre para procesar la eliminación de una variante #}
 <!-- Formulario oculto para eliminar variante -->
 <form id="formEliminarVariante" method="POST" style="display: none;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -146,6 +159,7 @@
 </form>
 
 <script>
+// Solicita confirmación mediante el modal global antes de enviar la eliminación de la variante seleccionada
 function confirmarEliminarVariante(btn) {
     const id = btn.dataset.id;
     const presentacion = btn.dataset.presentacion || '';
@@ -160,7 +174,9 @@ function confirmarEliminarVariante(btn) {
     );
 }
 
+// Configura validaciones en tiempo real para que los campos de precio solo admitan decimales válidos y stock solo enteros positivos
 document.addEventListener('DOMContentLoaded', function() {
+    // Permite únicamente dígitos y hasta 2 decimales en los precios de venta
     function limpiarPrecio(val) {
         let limpio = String(val || '').replace(/[^0-9.]/g, '');
         const partes = limpio.split('.');
@@ -170,6 +186,7 @@ document.addEventListener('DOMContentLoaded', function() {
         return limpio.slice(0, 9);
     }
 
+    // Elimina cualquier carácter no numérico en stock y stock mínimo
     function limpiarEntero(val) {
         return String(val || '').replace(/[^0-9]/g, '').slice(0, 6);
     }

@@ -1,7 +1,18 @@
+{#
+  Vista del panel principal (Dashboard) de la cuenta del cliente (cuenta/index.html).
+  Ruta Flask: GET /cuenta/ (función index en app/routes/cuenta.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - direcciones (list[dict]): direcciones de entrega registradas por el usuario autenticado.
+    - metodos_pago (list[dict]): métodos de pago guardados por el usuario.
+    - pedidos (list[dict]): historial de pedidos del usuario (tras depurar órdenes PayPal vencidas).
+    - session (dict, global): datos básicos de sesión (id_usuario, nombre, id_rol).
+    - cart_count (int, global): contador de unidades en el carrito.
+#}
 {% extends "base.html" %}
 {% block title %}Mi Cuenta — Beer House Premium{% endblock %}
 
 {% block content %}
+{# Encabezado Hero de bienvenida al panel personal del cliente #}
 <!-- Account Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -15,6 +26,7 @@
 
 <section class="container">
     <div class="account-layout">
+        {# Barra lateral con resumen del perfil, contadores rápidos y menú de navegación interna de la cuenta #}
         <!-- User Info Sidebar -->
         <div class="account-sidebar">
             <div class="user-profile">
@@ -25,6 +37,7 @@
                     </svg>
                 </div>
                 <h2 class="user-name">{{ session.get('nombre', 'Usuario') }}</h2>
+                {# NOTA: auth.login no almacena la clave 'email' en session, por lo que aquí se muestra siempre el valor por defecto 'usuario@beerhouse.com'. #}
                 <p class="user-email">{{ session.get('email', 'usuario@beerhouse.com') }}</p>
                 
                 <div class="user-stats">
@@ -80,6 +93,7 @@
             </nav>
         </div>
         
+        {# Contenido principal del Dashboard con tarjetas resumen de direcciones, métodos de pago y últimos pedidos #}
         <!-- Main Content -->
         <div class="account-content">
             <div class="account-header">
@@ -88,6 +102,7 @@
             </div>
             
             <div class="account-cards">
+                {# Tarjeta resumen de direcciones guardadas (muestra hasta las 2 primeras o estado vacío) #}
                 <!-- Direcciones Card -->
                 <div class="account-card">
                     <div class="account-card-header">
@@ -135,6 +150,7 @@
                     </div>
                 </div>
                 
+                {# Tarjeta resumen de métodos de pago registrados (muestra hasta los 2 primeros o estado vacío) #}
                 <!-- Métodos de Pago Card -->
                 <div class="account-card">
                     <div class="account-card-header">
@@ -184,6 +200,8 @@
                     </div>
                 </div>
                 
+                {# Tarjeta resumen de pedidos recientes (muestra hasta los 3 últimos pedidos o estado vacío) #}
+                {# NOTA: Cada fila de pedido reciente muestra número, estado y monto, pero no incluye enlace directo a cuenta.detalle_pedido. #}
                 <!-- Pedidos Card -->
                 <div class="account-card account-card-full">
                     <div class="account-card-header">

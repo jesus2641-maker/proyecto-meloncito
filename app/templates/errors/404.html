@@ -1,6 +1,13 @@
+{#
+  Vista personalizada de error HTTP 404 - Recurso no encontrado (errors/404.html).
+  Manejador Flask: @app.errorhandler(404) -> pagina_no_encontrada en app/__init__.py (para rutas fuera de /api/*).
+  Variables recibidas desde Flask:
+    - No recibe variables locales propias; dispone del contexto global de base.html (session, cart_count).
+#}
 {% extends "base.html" %}
 {% block title %}Página no encontrada — Beer House{% endblock %}
 {% block content %}
+{# Sección central de error 404 con mensaje informativo y botones de retorno al catálogo y al carrito #}
 <section class="bh-error-page">
     <div class="bh-error-code bh-mono">404</div>
     <h2>Esta cerveza no está en el barril</h2>

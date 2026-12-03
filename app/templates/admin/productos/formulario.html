@@ -1,3 +1,11 @@
+{#
+  Plantilla: admin/productos/formulario.html
+  Propósito: Formulario para registrar un producto nuevo (con su variante inicial obligatoria) o editar uno existente.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite asignar hasta 2 categorías, subir imagen a Cloudinary y activar/desactivar el producto.
+  Variables recibidas desde Flask:
+    - producto (dict|None): datos del producto a editar (incluyendo `categoria_ids`), o None si es creación.
+    - categorias (list[dict]): catálogo completo de categorías para las casillas de selección.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}{% if producto %}Editar Producto: {{ producto.nombre_producto }}{% else %}Nuevo Producto{% endif %} — Admin — Beer House Premium{% endblock %}
 
@@ -145,6 +153,7 @@
                 <h2>Información del Producto</h2>
             </div>
             
+            {# Formulario multipart POST con CSRF para guardar datos generales, archivo de imagen opcional y primera variante #}
             <form method="POST" action="{% if producto %}{{ url_for('admin.editar_producto', id_producto=producto.id_producto) }}{% else %}{{ url_for('admin.nuevo_producto') }}{% endif %}" class="premium-form" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-section">
@@ -185,6 +194,7 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">Subir Imagen del Producto</label>
+                            {# NOTA: En modo edición no se muestra miniatura de la imagen actual (`producto.imagen_url`) ni previsualización al elegir archivo nuevo. #}
                             <input type="file" id="imagen_file" name="imagen_file" class="form-input" accept="image/*">
                             <small class="form-helper">Sube una imagen del producto (JPG, PNG, WebP). Si no subes imagen, puedes usar una URL externa.</small>
                         </div>
@@ -212,6 +222,7 @@
                     {% endif %}
                 </div>
 
+                {# Sección mostrada únicamente al crear un producto nuevo para exigir su primera presentación con precio #}
                 {% if not producto %}
                 <div class="form-section">
                     <h3 class="form-section-title">2. Primera Variante / Presentación</h3>
@@ -242,6 +253,8 @@
                 </div>
                 {% endif %}
 
+                {# Botones para enviar el formulario o cancelar y volver al catálogo administrativo #}
+                {# NOTA: El `<polyline points="17 21 17 13 13 7 21">` del ícono Guardar tiene 7 valores (falta la última coordenada Y). #}
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary btn-lg">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -260,6 +273,7 @@
 <script>
 // Contador de caracteres para descripcion
 document.addEventListener('DOMContentLoaded', function() {
+    // Muestra en vivo cuántos caracteres lleva la descripción (límite de 100) y cambia a dorado al llegar a 90
     const descripcionTextarea = document.getElementById('descripcion');
     const contador = document.getElementById('descripcion-counter');
     
@@ -288,6 +302,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const formProducto = document.querySelector('.premium-form');
     const categoriaCheckboxes = document.querySelectorAll('input[name="categorias"]');
 
+    // Habilita o bloquea dinámicamente los checkboxes restantes cuando el usuario ya marcó el máximo de 2 categorías
     function actualizarLimiteCategorias() {
         const marcadas = Array.from(categoriaCheckboxes).filter(function(cb) { return cb.checked; });
         const total = marcadas.length;
@@ -341,7 +356,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Validación al enviar el formulario
+    // Validación al enviar el formulario: exige entre 1 y 2 categorías seleccionadas antes de hacer POST
     if (formProducto) {
         formProducto.addEventListener('submit', function(e) {
             const seleccionadas = Array.from(categoriaCheckboxes).filter(function(cb) { return cb.checked; });
@@ -376,6 +391,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Restricciones numéricas para precio y stock
+    // Limpia el precio de la variante inicial aceptando solo números positivos y hasta 2 decimales
     function limpiarPrecio(val) {
         let limpio = String(val || '').replace(/[^0-9.]/g, '');
         const partes = limpio.split('.');
@@ -385,6 +401,7 @@ document.addEventListener('DOMContentLoaded', function() {
         return limpio.slice(0, 9);
     }
 
+    // Limpia el stock inicial dejando únicamente dígitos enteros sin decimales ni signos
     function limpiarEntero(val) {
         return String(val || '').replace(/[^0-9]/g, '').slice(0, 6);
     }

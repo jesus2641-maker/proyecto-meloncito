@@ -1,6 +1,18 @@
+{#
+  Vista de detalle individual de un producto y selección de presentación (productos/detalle.html).
+  Ruta Flask: GET /productos/<int:producto_id> (función detalle en app/routes/productos.py).
+  Variables recibidas desde Flask:
+    - producto (dict): datos del licor (id_producto, nombre_producto, marca, descripcion, imagen_url, categorias, disponible, tiene_stock).
+    - variantes (list[dict]): presentaciones asociadas con id_variante, presentacion, precio, stock y bandera disponible.
+    - variante_seleccionada (dict | None): presentación preseleccionada (por query param ?variante= o primera con stock > 0).
+    - disponible (bool): indica si la variante seleccionada cuenta con stock disponible (> 0).
+    - relacionados (list[dict]): hasta 4 productos sugeridos pertenecientes a la misma categoría.
+    - cart_count (int, global): unidades acumuladas en el carrito del usuario en sesión.
+#}
 {% extends "base.html" %}
 {% block title %}{{ producto.nombre_producto }} — Beer House Premium{% endblock %}
 {% block content %}
+{# Miga de pan (breadcrumb) para facilitar el retorno a Inicio o al Catálogo general #}
 <!-- Breadcrumb -->
 <div class="container pdp-breadcrumb-wrap">
     <div class="breadcrumb">
@@ -12,6 +24,7 @@
     </div>
 </div>
 
+{# Ficha principal del producto: imagen a la izquierda e información, disponibilidad y formulario de compra a la derecha #}
 <!-- Product Detail Section -->
 <section class="container product-detail-page">
     <div class="product-detail">
@@ -47,6 +60,7 @@
             
             <p class="detail-description">{{ producto.descripcion }}</p>
 
+            {# Alerta dinámica mostrada cuando la presentación seleccionada tiene stock 0 (controlada también vía JS al cambiar de radio) #}
             <!-- Alerta Bootstrap cuando la presentación no tiene stock -->
             <div id="alerta-disponibilidad" class="alert alert-danger d-flex align-items-center mb-4 {% if disponible %}d-none{% endif %}" role="alert">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2" style="flex-shrink: 0;">
@@ -59,6 +73,8 @@
                 </div>
             </div>
             
+            {# Formulario POST hacia carrito.agregar con csrf_token(), selector de variante (radios con data-stock) y selector de cantidad #}
+            {# NOTA: Aunque carrito.agregar soporta peticiones JSON vía fetch/AJAX, este formulario realiza un envío POST clásico recargando la página con mensaje flash. #}
             <!-- Variant Selection -->
             <form method="POST" action="{{ url_for('carrito.agregar') }}" class="variant-form" id="form-agregar-carrito">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -136,6 +152,7 @@
                 </div>
             </form>
             
+            {# Sellos informativos de autenticidad, envío protegido y atención al cliente #}
             <!-- Product Features -->
             <div class="product-features">
                 <div class="feature-item">
@@ -164,6 +181,7 @@
     </div>
 </section>
 
+{# Sección de recomendación cruzada: grilla de hasta 4 productos relacionados de la misma categoría #}
 <!-- Related Products -->
 <section class="container">
     <div class="section-header">
@@ -222,11 +240,13 @@
 </style>
 
 <script>
+    // Referencias del DOM para controlar el selector numérico de unidades a agregar al carrito
     // Manejo de selector de cantidad
     const inputCantidad = document.getElementById('input-cantidad');
     const minusBtn = document.querySelector('.quantity-minus');
     const plusBtn = document.querySelector('.quantity-plus');
 
+    // Disminuye la cantidad en 1 unidad respetando el mínimo permitido (1)
     if (minusBtn && inputCantidad) {
         minusBtn.addEventListener('click', function() {
             if (inputCantidad.disabled) return;
@@ -237,6 +257,7 @@
         });
     }
 
+    // Incrementa la cantidad en 1 unidad sin superar el atributo 'max' (stock disponible de la variante activa)
     if (plusBtn && inputCantidad) {
         plusBtn.addEventListener('click', function() {
             if (inputCantidad.disabled) return;
@@ -248,6 +269,7 @@
         });
     }
 
+    // Restringe la escritura manual en el campo cantidad: bloquea signos/notación científica, limpia no-dígitos y evita cambios accidentales con la rueda del ratón
     if (inputCantidad) {
         inputCantidad.addEventListener('keydown', function(e) {
             if (['e', 'E', '+', '-', '.', ','].includes(e.key)) {
@@ -273,6 +295,7 @@
     const badgeDisponibilidad = document.getElementById('badge-disponibilidad');
     const alertaDisponibilidad = document.getElementById('alerta-disponibilidad');
 
+    // Actualiza en el DOM los controles de compra y avisos de agotado según el atributo data-stock del radio seleccionado
     function actualizarEstadoVariante(radio) {
         if (!radio) return;
         const stock = parseInt(radio.getAttribute('data-stock') || '0', 10);
@@ -332,6 +355,7 @@
         }
     }
 
+    // Escucha el cambio de radio entre presentaciones para recalcular el tope de stock y estado del botón en tiempo real
     variantRadios.forEach(radio => {
         radio.addEventListener('change', function() {
             if (this.checked) {

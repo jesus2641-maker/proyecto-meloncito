@@ -1,3 +1,11 @@
+{#
+  Plantilla: admin/compras/formulario.html
+  Propósito: Formulario dinámico con Alpine.js para registrar una nueva compra a proveedor e incrementar el stock automáticamente.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite registrar compras y crear proveedores rápidos vía AJAX.
+  Variables recibidas desde Flask:
+    - proveedores (list[dict]): lista de proveedores activos (id_proveedor, nombre, identificacion).
+    - variantes (list[dict]): catálogo de variantes de productos activos (id_variante, nombre_producto, presentacion, marca, sku, stock, precio).
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Registrar Compra — Admin — Beer House Premium{% endblock %}
 
@@ -24,9 +32,11 @@
         </a>
     </div>
 
+    {# Formulario principal POST con CSRF gestionado con estado reactivo Alpine.js (`compraForm()`) #}
     <form method="POST" action="{{ url_for('admin.nueva_compra') }}" class="premium-form" @submit="enviarFormulario($event)" id="compraForm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
+        {# Sección 1: Selección del proveedor existente o botón para abrir el modal de registro rápido #}
         <!-- DATOS PRINCIPALES: PROVEEDOR -->
         <div class="admin-section" style="margin-bottom: 24px;">
             <div class="admin-section-header">
@@ -55,6 +65,7 @@
             </div>
         </div>
 
+        {# Sección 2: Tabla dinámica de líneas de compra donde se eligen variantes, cantidades y costos unitarios #}
         <!-- DETALLE DE PRODUCTOS A COMPRAR -->
         <div class="admin-section" style="margin-bottom: 24px;">
             <div class="admin-section-header" style="display: flex; justify-content: space-between; align-items: center;">
@@ -91,6 +102,7 @@
                             <tr>
                                 <!-- Selección de Producto y Variante -->
                                 <td>
+                                    {# NOTA: La consulta SQL en `admin.nueva_compra` hace LEFT JOIN con `productos_categorias` sin `GROUP BY v.id_variante`; si un producto tiene 2 categorías, su variante viene repetida en `variantes` y genera claves duplicadas `:key="v.id"` en Alpine.js. #}
                                     <select name="id_variante[]" class="form-input" x-model="item.id_variante" @change="onVarianteChange(index)" required style="width: 100%;">
                                         <option value="">-- Seleccionar producto --</option>
                                         <template x-for="v in variantesCatalogo" :key="v.id">
@@ -166,6 +178,7 @@
                 </table>
             </div>
 
+            {# Caja de resumen en vivo que calcula la cantidad de ítems, unidades totales y monto total de la compra #}
             <!-- RESUMEN Y TOTALES DE LA COMPRA -->
             <div class="compra-totales-box" style="margin-top: 24px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 20px;">
                 <div class="compra-totales-row" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
@@ -191,6 +204,8 @@
             </div>
         </div>
 
+        {# Botones finales para cancelar o guardar la compra (se deshabilita si no hay ítems con monto válido) #}
+        {# NOTA: El `<polyline points="17 21 17 13 13 7 21">` dentro del SVG tiene 7 números (cantidad impar de coordenadas X/Y). #}
         <!-- BOTONES DE ACCIÓN -->
         <div class="form-actions compra-form-actions" style="display: flex; justify-content: flex-end; gap: 16px; margin-top: 20px;">
             <a href="{{ url_for('admin.compras') }}" class="btn btn-outline">Cancelar</a>
@@ -204,6 +219,8 @@
         </div>
     </form>
 
+    {# Modal emergente controlado por Alpine.js para registrar un proveedor nuevo por AJAX sin perder los ítems ya cargados #}
+    {# NOTA: El placeholder sugiere `"Ej: Cervecería Modelo S.A."` (con puntos), pero el `pattern` y `@input` eliminan los puntos porque solo permiten letras y espacios. #}
     <!-- MODAL DE CREACIÓN RÁPIDA DE PROVEEDOR (SOLO NOMBRE E IDENTIFICACIÓN) -->
     <div class="modal-overlay" :class="{ 'modal-open': modalProveedorOpen }" x-show="modalProveedorOpen" x-transition.opacity x-cloak>
         <div class="modal-container" @click.outside="modalProveedorOpen = false">
@@ -249,6 +266,7 @@
 </section>
 
 <script>
+// Normaliza el precio unitario permitiendo solo dígitos, un único punto decimal, máximo 2 decimales y hasta 9 caracteres
 function limpiarPrecioCompra(val) {
     let limpio = String(val || '').replace(/[^0-9.]/g, '');
     const partes = limpio.split('.');
@@ -259,6 +277,7 @@ function limpiarPrecioCompra(val) {
 }
 
 // Delegación global de eventos para inputs dinámicos de cantidad[] y precio_unitario[]
+// Evita que la rueda del mouse modifique accidentalmente cantidades o precios al hacer scroll en la tabla
 document.addEventListener('wheel', function(e) {
     if (e.target && e.target.matches && e.target.matches('input[name="precio_unitario[]"], input[name="cantidad[]"]')) {
         e.preventDefault();
@@ -266,6 +285,7 @@ document.addEventListener('wheel', function(e) {
     }
 }, { passive: false });
 
+// Bloquea notación científica ('e', 'E'), signos y dobles puntos decimales en las filas dinámicas
 document.addEventListener('keydown', function(e) {
     if (!e.target || !e.target.matches) return;
     if (e.target.matches('input[name="precio_unitario[]"]')) {
@@ -279,6 +299,7 @@ document.addEventListener('keydown', function(e) {
     }
 });
 
+// Sanitiza valores pegados en tiempo real tanto en precio_unitario[] como en cantidad[]
 document.addEventListener('input', function(e) {
     if (!e.target || !e.target.matches) return;
     if (e.target.matches('input[name="precio_unitario[]"]')) {
@@ -294,14 +315,17 @@ document.addEventListener('input', function(e) {
     }
 });
 
+// Componente reactivo Alpine.js que administra el estado completo del formulario de compra y sus renglones
 function compraForm() {
     return {
         id_proveedor: '',
+        // Inicializa la lista de proveedores activos enviados desde Flask
         proveedores: [
             {% for p in proveedores %}
             { id: {{ p.id_proveedor }}, nombre: '{{ p.nombre|replace("'", "\\'") }}', identificacion: '{{ (p.identificacion or "")|replace("'", "\\'") }}' },
             {% endfor %}
         ],
+        // Inicializa el catálogo de variantes activas con su stock actual para mostrar cuánto quedará tras la compra
         variantesCatalogo: [
             {% for v in variantes %}
             {
@@ -321,6 +345,7 @@ function compraForm() {
         nuevoProveedor: { nombre: '', identificacion: '' },
         proveedorError: '',
 
+        // Agrega una nueva fila vacía a la tabla de productos a comprar
         addItem() {
             this.items.push({
                 id_variante: '',
@@ -332,6 +357,7 @@ function compraForm() {
             });
         },
 
+        // Elimina una fila de la tabla garantizando que siempre quede mínimo un producto en la orden
         removeItem(index) {
             if (this.items.length > 1) {
                 this.items.splice(index, 1);
@@ -340,6 +366,7 @@ function compraForm() {
             }
         },
 
+        // Actualiza el SKU y el stock actual de referencia cuando el administrador cambia la variante seleccionada en una fila
         onVarianteChange(index) {
             const item = this.items[index];
             const sel = this.variantesCatalogo.find(v => v.id == item.id_variante);
@@ -353,6 +380,7 @@ function compraForm() {
             this.calculateSubtotal(index);
         },
 
+        // Multiplica cantidad × precio unitario para actualizar el subtotal de una fila específica
         calculateSubtotal(index) {
             const item = this.items[index];
             const cant = parseInt(item.cantidad) || 0;
@@ -360,19 +388,23 @@ function compraForm() {
             item.subtotal = (cant > 0 && precio > 0) ? (cant * precio) : 0;
         },
 
+        // Propiedad computada que suma los subtotales de todas las filas para mostrar el total general
         get totalCompra() {
             return this.items.reduce((acc, it) => acc + (parseFloat(it.subtotal) || 0), 0);
         },
 
+        // Propiedad computada que suma todas las unidades físicas que ingresarán al inventario
         get totalUnidades() {
             return this.items.reduce((acc, it) => acc + (parseInt(it.cantidad) || 0), 0);
         },
 
+        // Formatea montos numéricos con separadores de miles sin decimales para visualización
         formatMoney(val) {
             const num = parseFloat(val) || 0;
             return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
         },
 
+        // Verifica antes del submit que exista proveedor y que todas las filas tengan variante, cantidad > 0 y costo > 0
         enviarFormulario(e) {
             // Validar formulario antes de enviar
             if (!this.id_proveedor) {
@@ -403,6 +435,7 @@ function compraForm() {
             return true;
         },
 
+        // Envía una petición fetch POST JSON con token CSRF para crear un proveedor al vuelo y autoseleccionarlo en el select
         crearProveedorRapido() {
             const nombre = (this.nuevoProveedor.nombre || '').trim();
             if (!nombre) {
@@ -452,6 +485,7 @@ function compraForm() {
 }
 
 // Manejo de errores del formulario principal de compra
+// NOTA: Este listener no verifica `e.defaultPrevented`, rehabilita el botón a los 100 ms borrando su ícono SVG (`textContent = 'Registrar Compra'`) y busca elementos `.alert` en un envío tradicional (no AJAX).
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('compraForm');
     if (form) {

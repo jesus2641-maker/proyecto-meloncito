@@ -1,3 +1,12 @@
+{#
+  Plantilla: admin/proveedores/index.html
+  Propósito: Listado general de empresas proveedoras con tarjetas de estado, buscador y modal de creación.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite registrar, buscar, editar, activar/desactivar y eliminar proveedores.
+  Variables recibidas desde Flask:
+    - proveedores (list[dict]): catálogo de proveedores con conteo y monto total de compras realizadas.
+    - busqueda (str): término actual ingresado en el buscador GET.
+    - total_proveedores (int), total_activos (int), total_inactivos (int): conteos para las tarjetas KPI superiores.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Proveedores — Admin — Beer House Premium{% endblock %}
 
@@ -25,6 +34,7 @@
         </button>
     </div>
 
+    {# Tarjetas KPI con el conteo total de proveedores registrados, activos e inactivos #}
     <!-- TARJETAS DE ESTADO -->
     <div class="kpi-grid" style="margin-bottom: 24px;">
         <div class="kpi-card kpi-card-highlight">
@@ -71,6 +81,7 @@
         </div>
     </div>
 
+    {# Formulario GET para buscar proveedores por razón social o documento fiscal (NIT / RUC) #}
     <!-- BUSCADOR -->
     <div style="margin-bottom: 24px;">
         <form method="GET" action="{{ url_for('admin.proveedores') }}" class="proveedores-search-form" style="display: flex; gap: 12px; max-width: 500px;">
@@ -88,6 +99,7 @@
         </form>
     </div>
 
+    {# Tabla de proveedores con enlaces a las vistas de edición/eliminación y botón POST con CSRF para activar/desactivar #}
     <!-- TABLA DE PROVEEDORES -->
     <div class="admin-section">
         <div class="admin-section-header">
@@ -188,6 +200,8 @@
         </div>
     </div>
 
+    {# Modal Alpine.js con formulario POST y CSRF para crear un nuevo proveedor desde el listado #}
+    {# NOTA: `validarFormularioProveedor` se invoca por duplicado en `onsubmit` del `<form>` y en `@click` del `<button type="submit">`; además el placeholder `"Ej: Cervecería Modelo S.A."` incluye puntos que la expresión regular elimina. #}
     <!-- MODAL 1: REGISTRO DE NUEVO PROVEEDOR (CREATE) -->
     <div class="modal-overlay" :class="{ 'modal-open': modalNuevoOpen }" x-show="modalNuevoOpen" x-transition.opacity x-cloak>
         <div class="modal-container" @click.outside="modalNuevoOpen = false">
@@ -235,6 +249,7 @@
         </div>
     </div>
 
+    {# NOTA: Los modales `MODAL 2: EDICIÓN DE PROVEEDOR` y `MODAL 3: CONFIRMAR ELIMINACIÓN` (junto con `abrirModalEditar` y `abrirModalEliminar`) son código sin uso porque la tabla redirige con enlaces `<a>` a las páginas dedicadas `/editar` y `/eliminar`. #}
     <!-- MODAL 2: EDICIÓN DE PROVEEDOR (UPDATE) -->
     <div class="modal-overlay" :class="{ 'modal-open': modalEditarOpen }" x-show="modalEditarOpen" x-transition.opacity x-cloak>
         <div class="modal-container" @click.outside="modalEditarOpen = false">
@@ -324,11 +339,13 @@
 </section>
 
 <script>
+// Depura en tiempo real el campo de nombre dejando únicamente letras con o sin tilde y espacios
 function validarNombreProveedor(input) {
     // Eliminar cualquier carácter que no sea letra, espacio o acento
     input.value = input.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]/g, '');
 }
 
+// Verifica el formato del nombre antes de enviar el formulario del modal y muestra alerta si contenía símbolos inválidos
 function validarFormularioProveedor(event) {
     const form = event.target.closest('form');
     const nombreInput = form.querySelector('input[name="nombre"]');
@@ -345,6 +362,7 @@ function validarFormularioProveedor(event) {
     }
 }
 
+// Estado y métodos Alpine.js para controlar la apertura y cierre de los modales de proveedores
 function proveedoresManager() {
     return {
         modalNuevoOpen: false,

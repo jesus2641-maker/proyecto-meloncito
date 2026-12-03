@@ -1,3 +1,11 @@
+{#
+  Plantilla: admin/compras/detalle.html
+  Propósito: Comprobante detallado de una compra a proveedor con sus ítems, costos unitarios y datos de auditoría.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); vista de consulta histórica (las compras ya registradas no se editan ni eliminan para preservar la trazabilidad del stock).
+  Variables recibidas desde Flask:
+    - compra (dict): cabecera de la compra (id_compra, fecha_compra, fecha_registro, total, proveedor y usuario responsable).
+    - detalles (list[dict]): renglones comprados (nombre_producto, marca, categorias, presentacion, sku, cantidad, precio_unitario, subtotal).
+#}
 {% extends "admin/base_admin.html" %}
 {% set admin_section = 'compras' %}
 {% block title %}Detalle de Compra #COMP-{{ "%04d"|format(compra.id_compra) }} — Admin — Beer House Premium{% endblock %}
@@ -16,6 +24,7 @@
 </section>
 
 <section class="container">
+    {# Barra de accesos rápidos para regresar al listado, registrar otra compra o revisar el inventario actualizado #}
     <div class="admin-actions">
         <a href="{{ url_for('admin.compras') }}" class="btn btn-ghost">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -42,6 +51,7 @@
     </div>
 
     <div class="admin-detail-layout">
+        {# Tabla de variantes adquiridas en esta orden de compra junto con el total invertido #}
         <!-- COLUMNA IZQUIERDA: DETALLE DE PRODUCTOS COMPRADOS -->
         <div class="admin-detail-main">
             <div class="admin-section">
@@ -98,6 +108,7 @@
             </div>
         </div>
 
+        {# Tarjetas laterales con información fiscal del proveedor y datos del administrador que registró el ingreso #}
         <!-- COLUMNA DERECHA: INFORMACIÓN DEL PROVEEDOR Y REGISTRO -->
         <div class="admin-detail-sidebar">
             <!-- TARJETA DEL PROVEEDOR -->

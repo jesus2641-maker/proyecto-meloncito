@@ -1,7 +1,14 @@
+{#
+  Vista de formulario para registrar una nueva dirección de envío (cuenta/nueva_direccion.html).
+  Ruta Flask: GET / POST /cuenta/direcciones/nueva (función nueva_direccion en app/routes/cuenta.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - No recibe variables locales específicas; utiliza csrf_token(), mensajes flash de validación y cart_count globales.
+#}
 {% extends "base.html" %}
 {% block title %}Nueva Dirección — Beer House Premium{% endblock %}
 
 {% block content %}
+{# Encabezado Hero de creación de dirección #}
 <!-- New Address Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -24,6 +31,7 @@
         </a>
     </div>
 
+    {# Tarjeta con el formulario POST protegido con csrf_token() para capturar y validar la nueva dirección del cliente #}
     <div class="form-container">
         <div class="form-card">
             <div class="form-card-header">

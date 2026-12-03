@@ -1,7 +1,17 @@
+{#
+  Plantilla: admin/dashboard.html
+  Propósito: Pantalla principal (Dashboard) del panel de Administración con indicadores clave y últimos pedidos.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite avanzar estados de pedidos y también cancelarlos (estado 5, con reembolso si aplica).
+  Variables recibidas desde Flask:
+    - metricas (dict): totales globales (total_ventas, total_pedidos, pedidos_pendientes, total_productos, total_usuarios).
+    - ultimos_pedidos (list[dict]): lista de los 6 pedidos más recientes registrados en el sistema.
+    - estados (list[dict]): catálogo de estados de pedido disponibles en la base de datos.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Panel Administrador — Dashboard — Beer House Premium{% endblock %}
 
 {% block admin_content %}
+{# Encabezado principal del dashboard administrativo #}
 <!-- Admin Hero Section -->
 <section class="admin-hero">
     <div class="container">
@@ -14,6 +24,8 @@
 </section>
 
 <section class="container">
+    {# Tarjetas KPI de resumen global (ventas acumuladas, total pedidos, pendientes, productos y usuarios) #}
+    {# NOTA: La grilla define `row-cols-xl-4` (4 columnas en pantallas grandes), pero contiene 5 tarjetas `.col`, dejando la 5.ª tarjeta sola en una segunda fila. #}
     <!-- KPI CARDS -->
     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-2 row-cols-xl-4 g-4 my-4">
         <div class="col">
@@ -101,6 +113,7 @@
         </div>
     </div>
 
+    {# Tabla con los últimos pedidos recientes y acceso rápido para ver el detalle o cambiar su estado #}
     <!-- ÚLTIMOS PEDIDOS -->
     <div class="admin-section mt-4 mb-5">
         <div class="admin-section-header">
@@ -139,6 +152,7 @@
                             {% if ped.id_estado in (4, 5) %}
                             <span class="status-text status-{{ ped.nombre_estado|replace(' ', '-')|lower }} text-nowrap">{{ ped.nombre_estado|capitalize }}</span>
                             {% else %}
+                            {# Formulario inline con protección CSRF que actualiza el estado del pedido automáticamente al cambiar el select #}
                             {% set permitidos = {1: (1, 2, 5), 2: (2, 3, 5), 3: (3, 4, 5)}.get(ped.id_estado, (ped.id_estado,)) %}
                             <form method="POST" action="{{ url_for('admin.cambiar_estado_pedido', id_pedido=ped.id_pedido) }}" class="inline-form d-inline-flex align-items-center">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -162,6 +176,7 @@
             </table>
         </div>
         {% else %}
+        {# Estado vacío cuando todavía no existen pedidos en la base de datos #}
         <div class="empty-state-admin">
             <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
                 <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>

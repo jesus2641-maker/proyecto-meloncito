@@ -1,3 +1,10 @@
+{#
+  Plantilla: admin/mi_cuenta.html
+  Propósito: Pantalla de perfil personal del Administrador para editar sus datos de contacto y contraseña.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); solo modifica su propia cuenta autenticada en sesión.
+  Variables recibidas desde Flask:
+    - usuario (dict): registro del administrador actual (id_usuario, nombre, apellido, email, telefono, nombre_rol, fecha_registro).
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Mi Cuenta — Admin — Beer House Premium{% endblock %}
 
@@ -36,6 +43,7 @@
         border-bottom-left-radius: 0 !important;
     }
 </style>
+{# Encabezado principal de la sección Mi Cuenta #}
 <!-- Admin Account Hero Section -->
 <section class="admin-hero">
     <div class="container">
@@ -53,6 +61,7 @@
             <h2>Información del Perfil</h2>
         </div>
 
+        {# Formulario POST con token CSRF para actualizar nombre, correo, celular colombiano y cambio opcional de contraseña #}
         <form method="POST" action="{{ url_for('admin.editar_mi_cuenta') }}" class="premium-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             
@@ -89,6 +98,7 @@
                 <p class="form-helper" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 6px;">10 dígitos de celular iniciando con 3</p>
             </div>
 
+            {# Sub-sección opcional de seguridad para actualizar la contraseña verificando la actual #}
             <div class="form-divider">
                 <h3>Cambiar Contraseña</h3>
                 <p class="text-muted">Deja estos campos en blanco si no deseas cambiar tu contraseña</p>
@@ -106,6 +116,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Confirmar Nueva Contraseña</label>
+                    {# NOTA: El input `#confirmar_contraseña` no tiene atributo `name` ni validación en JS/backend que verifique que coincida con `contraseña_nueva`. #}
                     <input type="password" id="confirmar_contraseña" class="form-input" placeholder="Confirma tu nueva contraseña">
                 </div>
             </div>
@@ -117,6 +128,7 @@
         </form>
     </div>
 
+    {# Tarjeta informativa de solo lectura con metadatos de la cuenta del administrador #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Información de la Cuenta</h2>
@@ -145,6 +157,7 @@
 
 <script>
 // Validación estricta para teléfono celular colombiano
+// Impide escribir letras o símbolos en tiempo real y obliga a que el primer dígito sea 3 (celulares en Colombia)
 function soloNumerosTelefono(event) {
     const key = event.key;
     if (['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) {
@@ -162,6 +175,7 @@ function soloNumerosTelefono(event) {
     return true;
 }
 
+// Limpia el texto pegado o autocompletado dejando solo hasta 10 dígitos numéricos que empiecen con 3
 function limpiarTelefonoColombiano(input) {
     let valor = input.value.replace(/\D/g, '');
     if (valor.length > 0 && valor[0] !== '3') {

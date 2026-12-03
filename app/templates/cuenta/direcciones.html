@@ -1,7 +1,16 @@
+{#
+  Vista de listado y gestión de direcciones de envío del cliente (cuenta/direcciones.html).
+  Ruta Flask: GET /cuenta/direcciones (función direcciones en app/routes/cuenta.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - direcciones (list[dict]): colección de direcciones del usuario autenticado (id_direccion, alias,
+      linea_direccion, ciudad, departamento, codigo_postal, es_principal).
+    - cart_count (int, global): unidades actuales en el carrito.
+#}
 {% extends "base.html" %}
 {% block title %}Mis Direcciones — Beer House Premium{% endblock %}
 
 {% block content %}
+{# Encabezado Hero de la sección Mis Direcciones #}
 <!-- Addresses Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -14,6 +23,7 @@
 </section>
 
 <section class="container">
+    {# Barra de acciones para regresar al Dashboard de cuenta o ir al formulario de nueva dirección #}
     <div class="page-actions">
         <a href="{{ url_for('cuenta.index') }}" class="btn btn-ghost">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -31,6 +41,7 @@
         </a>
     </div>
 
+    {# Condicional: muestra grilla de tarjetas de direcciones con formulario POST de eliminación (csrf_token + modal showConfirm) o estado vacío #}
     {% if direcciones %}
     <div class="addresses-grid">
         {% for dir in direcciones %}

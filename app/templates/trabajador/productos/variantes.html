@@ -1,3 +1,11 @@
+{#
+  Plantilla: trabajador/productos/variantes.html
+  Propósito: Consulta detallada de las presentaciones, precios y existencias de un producto específico.
+  Permisos: Rol Trabajador (id_rol = 4) o Admin; vista de solo lectura (para ajustar stock físico el trabajador debe usar el módulo Inventario).
+  Variables recibidas desde Flask:
+    - producto (dict): información general del producto consultado (nombre_producto, marca, categorias).
+    - variantes (list[dict]): presentaciones asociadas con presentacion, precio, stock y sku.
+#}
 {% extends "trabajador/base_trabajador.html" %}
 {% block title %}Variantes de {{ producto.nombre_producto }} — Trabajador — Beer House Premium{% endblock %}
 
@@ -17,6 +25,7 @@
         <a href="{{ url_for('trabajador.productos') }}" class="btn btn-outline">Volver a Productos</a>
     </div>
 
+    {# Tabla de solo lectura con las presentaciones, precios unitarios, existencias y códigos SKU del producto #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Variantes Registradas ({{ variantes|length }})</h2>

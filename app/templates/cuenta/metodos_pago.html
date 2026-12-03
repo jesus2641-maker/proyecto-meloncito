@@ -1,7 +1,15 @@
+{#
+  Vista de listado y administración de métodos de pago guardados (cuenta/metodos_pago.html).
+  Ruta Flask: GET /cuenta/metodos-pago (función metodos_pago en app/routes/cuenta.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - metodos_pago (list[dict]): métodos registrados por el cliente (id_metodo_pago, tipo, detalle, es_predeterminado).
+    - cart_count (int, global): total de unidades en el carrito.
+#}
 {% extends "base.html" %}
 {% block title %}Mis Métodos de Pago — Beer House Premium{% endblock %}
 
 {% block content %}
+{# Encabezado Hero de la sección Mis Métodos de Pago #}
 <!-- Payment Methods Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -14,6 +22,7 @@
 </section>
 
 <section class="container">
+    {# Barra de navegación rápida hacia Mi Cuenta o hacia el formulario para registrar un nuevo método de pago #}
     <div class="page-actions">
         <a href="{{ url_for('cuenta.index') }}" class="btn btn-ghost">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -31,6 +40,7 @@
         </a>
     </div>
 
+    {# Condicional: renderiza grilla de métodos guardados con formulario POST de borrado (csrf_token + modal showConfirm) o estado vacío #}
     {% if metodos_pago %}
     <div class="payment-methods-grid">
         {% for mp in metodos_pago %}

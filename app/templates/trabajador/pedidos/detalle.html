@@ -1,3 +1,13 @@
+{#
+  Plantilla: trabajador/pedidos/detalle.html
+  Propósito: Detalle operativo de un pedido para preparar el despacho y verificar cliente, dirección y pago.
+  Permisos: Rol Trabajador (id_rol = 4) o Admin; permite avanzar el estado del pedido (1→2→3→4), pero NO permite cancelarlo (el estado 5 es exclusivo del Administrador).
+  Variables recibidas desde Flask:
+    - pedido (dict): cabecera de la orden con cliente, dirección de entrega y tipo de pago.
+    - detalles (list[dict]): productos y presentaciones incluidas en el pedido.
+    - estados (list[dict]): lista de estados posibles del sistema.
+    - pago (dict|None): estado del pago y referencias de orden/captura de PayPal.
+#}
 {% extends "trabajador/base_trabajador.html" %}
 {% block title %}Pedido #{{ pedido.id_pedido }} — Trabajador — Beer House Premium{% endblock %}
 
@@ -31,6 +41,7 @@
         </div>
     </header>
 
+    {# Diseño principal: tabla de productos solicitados a la izquierda y tarjeta para avanzar estado (sin cancelar) a la derecha #}
     <!-- 2 y 3. TABLA DE PRODUCTOS + TARJETA DE ESTADO -->
     <div class="pd-layout">
         <div class="pd-main">
@@ -97,6 +108,7 @@
                     <strong>{{ pedido.nombre_estado|capitalize }}</strong>
                 </p>
                 {% else %}
+                {# Formulario POST con CSRF para avanzar el pedido al siguiente estado operativo (excluye estado 5 Cancelado) #}
                 {% set permitidos = {1: (1, 2), 2: (2, 3), 3: (3, 4)}.get(pedido.id_estado, (pedido.id_estado,)) %}
                 <form method="POST" action="{{ url_for('trabajador.cambiar_estado_pedido', id_pedido=pedido.id_pedido) }}" class="premium-form pd-status-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -125,6 +137,7 @@
         </aside>
     </div>
 
+    {# Tres tarjetas informativas de consulta con datos del comprador, dirección de entrega y estado/IDs del pago #}
     <!-- 4. INFORMACIÓN DEL CLIENTE EN TRES TARJETAS SEPARADAS -->
     <div class="pd-info-grid">
         <!-- Datos del cliente -->

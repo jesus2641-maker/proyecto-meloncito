@@ -1,3 +1,10 @@
+{#
+  Plantilla: trabajador/mi_cuenta.html
+  Propósito: Gestión del perfil personal y contraseña del Trabajador autenticado.
+  Permisos: Rol Trabajador (id_rol = 4) o Admin; únicamente permite editar los datos propios del usuario en sesión (sin cambiar su rol ni su estado).
+  Variables recibidas desde Flask:
+    - usuario (dict): información de la cuenta activa (id_usuario, nombre, apellido, email, telefono, nombre_rol, fecha_registro).
+#}
 {% extends "trabajador/base_trabajador.html" %}
 {% block title %}Mi Cuenta — Trabajador — Beer House Premium{% endblock %}
 
@@ -52,6 +59,7 @@
             <h2>Información del Perfil</h2>
         </div>
 
+        {# Formulario POST con token CSRF para editar datos básicos, celular (+57) y cambio opcional de contraseña #}
         <form method="POST" action="{{ url_for('trabajador.editar_mi_cuenta') }}" class="premium-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             
@@ -105,6 +113,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Confirmar Nueva Contraseña</label>
+                    {# NOTA: Al igual que en admin/mi_cuenta.html, `#confirmar_contraseña` carece de atributo `name` y no se compara con `contraseña_nueva` ni en cliente ni en servidor. #}
                     <input type="password" id="confirmar_contraseña" class="form-input" placeholder="Confirma tu nueva contraseña">
                 </div>
             </div>
@@ -116,6 +125,7 @@
         </form>
     </div>
 
+    {# Resumen informativo de solo lectura con ID, rol asignado, estado y fecha de alta en el sistema #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Información de la Cuenta</h2>
@@ -144,6 +154,7 @@
 
 <script>
 // Validación estricta para teléfono celular colombiano
+// Bloquea teclas no numéricas y asegura que el número celular empiece obligatoriamente por el dígito 3
 function soloNumerosTelefono(event) {
     const key = event.key;
     if (['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) {
@@ -161,6 +172,7 @@ function soloNumerosTelefono(event) {
     return true;
 }
 
+// Normaliza cualquier valor pegado en el input dejando máximo 10 dígitos numéricos iniciados en 3
 function limpiarTelefonoColombiano(input) {
     let valor = input.value.replace(/\D/g, '');
     if (valor.length > 0 && valor[0] !== '3') {

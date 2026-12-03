@@ -1,3 +1,11 @@
+{#
+  Plantilla: admin/compras/index.html
+  Propósito: Historial general de compras a proveedores y resumen de inversión en abastecimiento.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); permite consultar el historial, ver detalles y acceder al formulario de nueva compra.
+  Variables recibidas desde Flask:
+    - compras (list[dict]): órdenes de compra registradas con proveedor, ítems, unidades, responsable y total.
+    - metricas (dict): indicadores financieros de abastecimiento (gasto_total, total_compras, gasto_mes_actual, compras_mes_actual).
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Historial de Compras — Admin — Beer House Premium{% endblock %}
 
@@ -14,6 +22,7 @@
 </section>
 
 <section class="container">
+    {# Acción principal para ir al formulario de registro de una nueva compra #}
     <div class="admin-actions">
         <a href="{{ url_for('admin.nueva_compra') }}" class="btn btn-primary">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -24,6 +33,7 @@
         </a>
     </div>
 
+    {# Tarjetas KPI con el gasto acumulado histórico, número de compras y gasto del mes en curso #}
     <!-- METRICAS DE COMPRAS -->
     <div class="kpi-grid">
         <div class="kpi-card kpi-card-highlight">
@@ -73,6 +83,7 @@
         </div>
     </div>
 
+    {# Tabla cronológica con todas las compras registradas o mensaje guía si aún no hay compras #}
     <!-- TABLA DE HISTORIAL DE COMPRAS -->
     <div class="admin-section">
         <div class="admin-section-header">

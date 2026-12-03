@@ -1,3 +1,10 @@
+{#
+  Plantilla: trabajador/clientes.html
+  Propósito: Directorio informativo de usuarios/clientes registrados para consulta del personal operativo.
+  Permisos: Rol Trabajador (id_rol = 4) o Admin; vista estrictamente de solo lectura (sin controles para editar roles, activar ni desactivar cuentas).
+  Variables recibidas desde Flask:
+    - clientes (list[dict]): listado de usuarios con id_usuario, nombre, apellido, email, telefono, nombre_rol, total_pedidos, fecha_registro y activo.
+#}
 {% extends "trabajador/base_trabajador.html" %}
 {% block title %}Clientes — Trabajador — Beer House Premium{% endblock %}
 
@@ -13,6 +20,8 @@
 </section>
 
 <section class="container">
+    {# Tabla de solo lectura con información de contacto e historial resumido de pedidos #}
+    {# NOTA: Aunque la vista se titula "Clientes", la ruta `trabajador.clientes` invoca `Usuario.listar_todos()`, listando también administradores y trabajadores (por eso existe la columna `Rol`). #}
     <div class="admin-section">
         <div class="admin-section-header">
             <h2>Clientes Registrados</h2>

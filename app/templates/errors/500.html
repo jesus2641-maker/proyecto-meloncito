@@ -1,6 +1,13 @@
+{#
+  Vista personalizada de error HTTP 500 - Error interno del servidor (errors/500.html).
+  Manejador Flask: @app.errorhandler(500) -> error_interno en app/__init__.py.
+  Variables recibidas desde Flask:
+    - No recibe variables locales propias; hereda el contexto global de base.html (session, cart_count).
+#}
 {% extends "base.html" %}
 {% block title %}Error del servidor — Beer House{% endblock %}
 {% block content %}
+{# Sección central de error 500 para notificar fallos inesperados sin exponer trazas técnicas al usuario #}
 <section class="bh-error-page">
     <div class="bh-error-code bh-mono">500</div>
     <h2>Algo salió mal en la taberna</h2>
@@ -9,6 +16,7 @@
         o regresa al inicio.
     </p>
     <div class="bh-error-actions">
+        {# NOTA: El texto del botón indica "Volver al inicio", pero su enlace redirige a productos.catalogo (/productos/) en vez de inicio (/). #}
         <a href="{{ url_for('productos.catalogo') }}" class="bh-btn bh-btn-primary">Volver al inicio</a>
     </div>
 </section>

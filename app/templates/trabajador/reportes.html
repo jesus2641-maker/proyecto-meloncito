@@ -1,3 +1,10 @@
+{#
+  Plantilla: trabajador/reportes.html
+  Propósito: Reporte operativo de Inventario Crítico para alertar sobre variantes agotadas o con stock bajo.
+  Permisos: Rol Trabajador (id_rol = 4) o Admin; vista de solo lectura enfocada en existencias físicas (sin gráficas financieras ni exportación CSV del panel admin).
+  Variables recibidas desde Flask:
+    - inventario_critico (list[dict]): variantes activas con stock <= stock_minimo (producto, presentacion, sku, stock, stock_minimo, faltante).
+#}
 {% extends "trabajador/base_trabajador.html" %}
 {% block title %}Reportes — Inventario Crítico — Beer House Premium{% endblock %}
 
@@ -13,6 +20,7 @@
 </section>
 
 <section class="container my-4">
+    {# Tabla de alertas que resalta en rojo los productos agotados (stock = 0) y en amarillo los de stock bajo #}
     <div class="admin-section mt-0 mb-5" style="width: 100%; max-width: 100%;">
         <div class="admin-section-header">
             <h2>Inventario Crítico</h2>

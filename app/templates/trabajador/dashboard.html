@@ -1,3 +1,12 @@
+{#
+  Plantilla: trabajador/dashboard.html
+  Propósito: Pantalla inicial (Dashboard) del panel de Trabajador con métricas operativas y los últimos 5 pedidos.
+  Permisos: Rol Trabajador (id_rol = 4) o Admin; permite avanzar estados operativos de pedidos (1→2→3→4), pero NO permite cancelarlos (estado 5 excluido).
+  Variables recibidas desde Flask:
+    - metricas (dict): indicadores operativos (total_ventas, total_pedidos, pedidos_pendientes).
+    - ultimos_pedidos (list[dict]): últimos 5 pedidos registrados para seguimiento inmediato.
+    - estados (list[dict]): estados de pedido disponibles en el sistema.
+#}
 {% extends "trabajador/base_trabajador.html" %}
 {% block title %}Panel Trabajador — Dashboard — Beer House Premium{% endblock %}
 
@@ -14,6 +23,7 @@
 </section>
 
 <section class="container">
+    {# Tres tarjetas KPI con resumen de ventas acumuladas, total de órdenes y pedidos pendientes por atender #}
     <!-- KPI CARDS -->
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 my-4">
         <div class="col">
@@ -67,6 +77,7 @@
         </div>
     </div>
 
+    {# Tabla de los últimos pedidos con selector inline POST + CSRF restringido a avanzar estados sin opción de cancelar #}
     <!-- ÚLTIMOS PEDIDOS -->
     <div class="admin-section mt-4 mb-5">
         <div class="admin-section-header">

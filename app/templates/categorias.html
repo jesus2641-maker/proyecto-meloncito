@@ -1,6 +1,15 @@
+{#
+  Vista pública del directorio de categorías de productos (categorias.html).
+  Ruta Flask: GET /categorias (función index en app/routes/categorias.py).
+  Variables recibidas desde Flask:
+    - categorias (list[dict]): colección de categorías obtenidas desde la BD mediante Categoria.listar()
+      (id_categoria, nombre_categoria, descripcion, imagen_url).
+    - cart_count (int, global): contador de ítems en el carrito inyectado por context_processor.
+#}
 {% extends "base.html" %}
 {% block title %}Categorías — Beer House Premium{% endblock %}
 {% block content %}
+{# Encabezado Hero de la página de categorías con título e introducción #}
 <!-- Categories Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -12,6 +21,7 @@
     </div>
 </section>
 
+{# Grilla de tarjetas de categorías (3 columnas): enlaza cada categoría al catálogo filtrado (?categoria=id_categoria) o muestra estado vacío #}
 <!-- Categories Grid -->
 <section class="container">
     {% if categorias %}

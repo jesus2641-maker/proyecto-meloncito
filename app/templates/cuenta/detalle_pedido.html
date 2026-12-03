@@ -1,3 +1,13 @@
+{#
+  Vista de detalle y seguimiento de estado de un pedido específico del cliente (cuenta/detalle_pedido.html).
+  Ruta Flask: GET /cuenta/pedidos/<int:id_pedido> (función detalle_pedido en app/routes/cuenta.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - pedido (dict): cabecera del pedido validado para el usuario actual (id_pedido, id_estado, nombre_estado, fecha_pedido,
+      datos del usuario, dirección de entrega, tipo_pago, detalle_pago y total).
+    - detalles (list[dict]): productos incluidos en la orden (nombre_producto, marca, imagen_url, presentacion, cantidad, precio_unitario, subtotal).
+    - pago (dict | None): registro de transacción en la tabla pagos (estado, paypal_capture_id), si aplica.
+    - cart_count (int, global): total de unidades en el carrito.
+#}
 {% extends "base.html" %}
 {% block title %}Detalle del Pedido #{{ pedido.id_pedido }} — Beer House{% endblock %}
 
@@ -5,6 +15,7 @@
 <section class="order-detail-page">
     <div class="container order-detail-container">
 
+        {# Barra superior con enlace de regreso al listado general de Mis Pedidos #}
         <!-- 6. Navegación superior / Volver a Mis Pedidos -->
         <div class="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <a href="{{ url_for('cuenta.pedidos') }}" class="btn btn-outline btn-sm d-inline-flex align-items-center gap-2" style="padding: 8px 16px;">
@@ -17,6 +28,8 @@
             <span class="text-muted small">Seguimiento de orden en tiempo real</span>
         </div>
 
+        {# Alerta condicional si el pedido y su cobro PayPal siguen pendientes: permite ir a pagar o cancelar liberando el stock #}
+        {# NOTA: El botón "Cancelar pedido" emplea confirm() nativo del navegador en lugar del modal unificado showConfirm() usado en otras vistas. #}
         <!-- Banner de alerta: Pago Pendiente con PayPal (si aplica) -->
         {% if pedido.id_estado == 1 and pago and pago.estado == 'pendiente' %}
         <div class="order-pending-alert mb-4">
@@ -48,6 +61,7 @@
         </div>
         {% endif %}
 
+        {# Encabezado del pedido con número, fecha y barra de progreso visual de 4 etapas (o alerta roja si id_estado == 5 Cancelado) #}
         <!-- 2. ENCABEZADO DEL PEDIDO CON INDICADOR DE PROGRESO -->
         <div class="order-header-card mb-4">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
@@ -158,6 +172,7 @@
             {% endif %}
         </div>
 
+        {# Grilla de 4 tarjetas resumen con los datos del cliente, dirección de entrega, método elegido y estado/ID de pago #}
         <!-- 3. INFORMACIÓN DEL CLIENTE, ENTREGA Y PAGO (4 Tarjetas Independientes) -->
         <div class="row g-3 g-lg-4 mb-4">
             <!-- Tarjeta 1: Información del Cliente -->
@@ -285,6 +300,7 @@
             </div>
         </div>
 
+        {# Sección inferior en dos columnas: desglose responsivo de productos (tabla en escritorio / tarjetas en móvil) y resumen financiero #}
         <!-- 4. PRODUCTOS DEL PEDIDO & 5. RESUMEN DE COMPRA -->
         <div class="row g-4">
             <!-- Columna Izquierda: Detalle de Productos -->

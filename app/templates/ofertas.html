@@ -1,3 +1,11 @@
+{#
+  Vista pública de promociones y descuentos vigentes (ofertas.html).
+  Ruta Flask: GET /ofertas (función ofertas en app/__init__.py).
+  Variables recibidas desde Flask:
+    - ofertas (list[dict]): lista de promociones activas y vigentes por fecha desde Oferta.listar_activas()
+      (id_oferta, id_producto, titulo, descripcion, descuento_porcentaje, precio_original, precio_oferta, imagen_url).
+    - cart_count (int, global): cantidad de unidades en el carrito del usuario autenticado.
+#}
 {% extends "base.html" %}
 {% block title %}Ofertas — Beer House Premium{% endblock %}
 {% block content %}
@@ -228,6 +236,7 @@
     }
 </style>
 
+{# Banner Hero promocional con estética dorada para destacar los descuentos por tiempo limitado #}
 <!-- Offers Hero Section -->
 <section class="catalog-hero offers-hero">
     <div class="container">
@@ -239,6 +248,7 @@
     </div>
 </section>
 
+{# Listado de ofertas activas: renderiza grilla de tarjetas con badge de descuento y precios comparativos, o estado vacío si no hay ofertas #}
 <!-- Featured Offers -->
 <section class="offers-section">
     <div class="container">
@@ -303,6 +313,7 @@
     </div>
 </section>
 
+{# Sección visual de suscripción al boletín informativo (newsletter) para miembros del club #}
 <!-- Newsletter Section -->
 <section class="newsletter-section">
     <div class="container">
@@ -318,6 +329,7 @@
             <p class="newsletter-description">
                 Suscríbete a nuestro newsletter privado y recibe acceso anticipado a ediciones limitadas, catas y descuentos exclusivos directamente en tu correo.
             </p>
+            {# NOTA: Bloque visual sin funcionalidad de backend: no utiliza etiqueta <form>, el campo email no tiene atributo name y el botón "Suscribirse" (type="button") no dispara ninguna petición ni evento JS. #}
             <div class="newsletter-form">
                 <div class="newsletter-input-wrapper">
                     <svg class="newsletter-input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

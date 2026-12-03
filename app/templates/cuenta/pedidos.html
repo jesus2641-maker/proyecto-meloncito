@@ -1,7 +1,16 @@
+{#
+  Vista del historial de pedidos realizados por el cliente (cuenta/pedidos.html).
+  Ruta Flask: GET /cuenta/pedidos (función pedidos en app/routes/cuenta.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - pedidos (list[dict]): lista de órdenes del usuario (id_pedido, fecha_pedido, nombre_estado,
+      linea_direccion, ciudad, tipo_pago, total), actualizada tras cancelar reservas PayPal expiradas.
+    - cart_count (int, global): unidades actuales en el carrito.
+#}
 {% extends "base.html" %}
 {% block title %}Mis Pedidos — Beer House Premium{% endblock %}
 
 {% block content %}
+{# Encabezado Hero del historial de compras del usuario #}
 <!-- Orders Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -14,6 +23,7 @@
 </section>
 
 <section class="container">
+    {# Accesos superiores para volver al panel Mi Cuenta o iniciar una nueva compra en el catálogo #}
     <div class="page-actions">
         <a href="{{ url_for('cuenta.index') }}" class="btn btn-ghost">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -32,6 +42,7 @@
         </a>
     </div>
 
+    {# Condicional: lista cada pedido con su estado, dirección, medio de pago, total y botón "Ver Detalle", o muestra estado sin pedidos #}
     {% if pedidos %}
     <div class="orders-list">
         {% for ped in pedidos %}

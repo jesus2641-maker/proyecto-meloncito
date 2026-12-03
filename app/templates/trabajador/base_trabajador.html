@@ -1,4 +1,11 @@
-{# Plantilla base del panel de Trabajador: menú lateral operativo para rol trabajador (id_rol=4) o admin #}
+{#
+  Plantilla: trabajador/base_trabajador.html
+  Propósito: Estructura base (layout maestro) del panel operativo de Trabajador.
+  Permisos: Accesible para rol Trabajador (id_rol = 4) y Administrador (id_rol = 2); omite módulos exclusivos del admin (Categorías, Ofertas, Compras, Proveedores y gestión de roles).
+  Variables recibidas desde Flask:
+    - request.endpoint (str): ruta activa utilizada para resaltar la opción actual en el menú lateral.
+    - get_flashed_messages(): notificaciones emergentes enviadas desde el backend tras cada operación.
+#}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -49,6 +56,7 @@
     </style>
 </head>
 <body class="trabajador-page">
+{# Barra lateral de navegación operativa con accesos de consulta, inventario, despacho de pedidos y perfil propio #}
 <nav class="admin-sidebar" id="panel-sidebar">
     <div class="admin-sidebar-header">
         <div class="admin-logo">
@@ -70,6 +78,7 @@
                 </a>
             </li>
             <li>
+                {# NOTA: En la vista de variantes el endpoint es `trabajador.variantes_producto`, por lo que `'trabajador.producto' in request.endpoint` evalúa falso y se pierde la clase `active`; además si `request.endpoint` fuera `None` lanzaría TypeError. #}
                 <a href="{{ url_for('trabajador.productos') }}" class="admin-nav-item {% if 'trabajador.producto' in request.endpoint %}active{% endif %}">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
@@ -130,6 +139,7 @@
         </ul>
     </div>
     
+    {# Pie del menú lateral con botón directo para cerrar la sesión activa #}
     <div class="admin-sidebar-footer">
         <a href="{{ url_for('auth.logout') }}" class="admin-logout-link">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -144,6 +154,7 @@
 
 <div class="panel-sidebar-overlay" id="panelSidebarOverlay" aria-hidden="true"></div>
 
+{# Contenedor principal del panel trabajador con barra móvil superior y bloque `trabajador_content` para las vistas hijas #}
 <div class="admin-content-wrapper">
     <header class="panel-topbar">
         <button type="button" class="panel-menu-toggle" id="panelMenuToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="panel-sidebar">
@@ -161,6 +172,7 @@
     {% block trabajador_content %}{% endblock %}
 </div>
 
+{# Contenedor flotante para renderizar mensajes flash enviados desde Flask #}
 <div id="notification-container" class="notification-container flash-messages" aria-live="polite">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}

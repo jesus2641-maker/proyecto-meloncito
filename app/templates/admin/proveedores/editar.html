@@ -1,3 +1,11 @@
+{#
+  Plantilla: admin/proveedores/editar.html
+  Propósito: Pantalla integral para editar un proveedor, revisar sus últimas compras y gestionar su desactivación o eliminación.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); impide eliminar proveedores con compras registradas protegiendo la integridad contable.
+  Variables recibidas desde Flask:
+    - proveedor (dict): datos del proveedor (id_proveedor, nombre, identificacion, activo, total_compras, total_monto_compras).
+    - compras_asociadas (list[dict]): hasta las 10 compras más recientes registradas con este proveedor.
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Editar Proveedor: {{ proveedor.nombre }} — Admin — Beer House Premium{% endblock %}
 
@@ -31,6 +39,8 @@
         </a>
     </div>
 
+    {# Formulario POST con token CSRF para actualizar razón social, NIT/identificación y estado activo del proveedor #}
+    {# NOTA: El placeholder sugiere `"Ej: Cervecería Modelo S.A."` (con puntos), pero `pattern` y `oninput` borran cualquier punto o carácter que no sea letra/espacio; además el SVG del botón Guardar tiene `<polyline points="17 21 17 13 13 7 21">` con 7 coordenadas impares. #}
     <!-- APARTADO 1: FORMULARIO DE EDICIÓN DEL PROVEEDOR -->
     <div class="admin-section" style="margin-bottom: 28px;">
         <div class="admin-section-header">
@@ -89,6 +99,7 @@
         </div>
     </div>
 
+    {# Tabla de referencia con las últimas compras realizadas a este proveedor (limitadas a 10 en el backend) #}
     <!-- APARTADO 2: HISTORIAL DE COMPRAS ASOCIADAS -->
     <div class="admin-section" style="margin-bottom: 28px;">
         <div class="admin-section-header">
@@ -135,6 +146,7 @@
         {% endif %}
     </div>
 
+    {# Zona de peligro: ofrece desactivar si tiene compras históricas, o permite eliminar con confirmación si tiene 0 compras #}
     <!-- APARTADO 3: ZONA DE PELIGRO - ELIMINAR PROVEEDOR -->
     <div class="admin-section" style="border: 1px solid rgba(194, 74, 61, 0.4); background: rgba(194, 74, 61, 0.03);">
         <div class="admin-section-header" style="border-bottom-color: rgba(194, 74, 61, 0.2);">
@@ -197,7 +209,9 @@
 </section>
 
 <script>
+// Bandera para permitir el envío real del formulario una vez que el administrador acepta el modal `showConfirm`
 let proveedorEliminacionConfirmada = false;
+// Intercepta el submit de eliminación para mostrar el modal de confirmación antes de borrar definitivamente al proveedor
 function confirmarEliminarProveedor(form) {
     if (proveedorEliminacionConfirmada) {
         return true;

@@ -1,3 +1,13 @@
+{#
+  Plantilla: trabajador/inventario.html
+  Propósito: Consulta operativa de existencias con filtros y ajuste rápido de stock físico por variante.
+  Permisos: Rol Trabajador (id_rol = 4) o Admin; permite actualizar la cantidad en stock, pero NO cambiar precios, nombres, SKUs ni eliminar variantes.
+  Variables recibidas desde Flask:
+    - inventario (list[dict]): variantes activas filtradas con precio, stock actual, stock mínimo y SKU.
+    - alertas (dict): diccionario retornado por `obtener_alertas_stock()` con claves 'agotados' y 'bajo'.
+    - categorias (list[dict]): categorías para filtrar el listado.
+    - busqueda, id_categoria, estado_stock, filtro_bajo, ordenar_por: filtros GET activos en la consulta.
+#}
 {% extends "trabajador/base_trabajador.html" %}
 {% block title %}Inventario — Trabajador — Beer House Premium{% endblock %}
 
@@ -13,6 +23,8 @@
 </section>
 
 <section class="container my-4">
+    {# Aviso superior de reabastecimiento cuando existen productos con bajas existencias #}
+    {# NOTA: `alertas` es un diccionario `{'agotados': [...], 'bajo': [...]}` con 2 llaves fijas; por eso `{% if alertas %}` siempre es verdadero y `{{ alertas|length }}` muestra siempre `2` aunque no haya ningún producto agotado ni bajo en stock. #}
     {% if alertas %}
     <div class="alert alert-warning mb-4">
         <strong>⚠️ Alertas de Stock Bajo:</strong> {{ alertas|length }} productos necesitan reabastecimiento
@@ -25,6 +37,7 @@
             <span class="section-badge text-nowrap">{{ inventario|length }} variantes</span>
         </div>
 
+        {# Formulario GET para filtrar el inventario por texto, categoría, estado del stock y criterio de orden #}
         <!-- FILTROS DE INVENTARIO -->
         <div class="admin-filters pi-filtros">
             <form method="GET" action="{{ url_for('trabajador.inventario') }}" class="filter-form">
@@ -87,6 +100,8 @@
             </form>
         </div>
 
+        {# Tabla de variantes donde cada fila incluye un formulario POST con CSRF para actualizar únicamente el stock físico #}
+        {# NOTA: El bucle `{% for item in inventario %}` no define `{% else %}` para informar cuando los filtros no devuelven coincidencias. #}
         <div class="admin-table-container table-responsive pi-contenedor" style="width: 100%; max-height: 75vh; overflow-y: auto;">
             <table class="admin-table align-middle w-100 pi-tabla">
                 <colgroup>
@@ -135,6 +150,7 @@
 </section>
 
 <script>
+// Valida en el navegador que todos los campos `stock` solo acepten números enteros no negativos (sin signos, decimales ni cambios por rueda del mouse)
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('input[name="stock"]').forEach(function(input) {
         input.addEventListener('keydown', function(e) {

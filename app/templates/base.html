@@ -1,4 +1,12 @@
-{# Plantilla base de la tienda pública: incluye navbar, contador del carrito (cart_count), token CSRF para AJAX y mensajes flash #}
+{#
+  Plantilla maestra de la tienda pública y cuenta del cliente (base.html).
+  Heredada mediante {% extends "base.html" %} por las vistas públicas, de autenticación, carrito, pagos, cuenta y errores.
+  Variables globales disponibles en el contexto Jinja2:
+    - cart_count (int): total de unidades en el carrito del usuario autenticado (inyectado por inject_cart_count en app/__init__.py).
+    - session (dict): datos de sesión activa (id_usuario, nombre, id_rol: 1=Cliente, 2=Admin, 4=Trabajador).
+    - csrf_token(): función global de Flask-WTF (CSRFProtect) expuesta en <meta name="csrf-token"> para peticiones AJAX/fetch.
+    - get_flashed_messages(with_categories=true): cola de notificaciones flash generadas en el backend.
+#}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -208,6 +216,7 @@
     </style>
 </head>
 <body>
+    {# Encabezado global fijo (sticky) con marca, acceso rápido al carrito, controles de sesión/rol y menú móvil #}
     <header class="header navbar navbar-expand-xl">
         <div class="container header-inner">
             <a href="{{ url_for('inicio') }}" class="logo navbar-brand">
@@ -215,6 +224,7 @@
                 <span class="logo-text">Beer House</span>
             </a>
             
+            {# Acciones del usuario: ícono del carrito con badge dinámico y enlaces condicionales según autenticación y rol #}
             <div class="header-actions order-xl-3">
                 <a href="{{ url_for('carrito.ver_carrito') }}" class="action-btn" aria-label="Carrito de compras">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -225,6 +235,7 @@
                     <span class="cart-count">{{ cart_count or 0 }}</span>
                 </a>
                 
+                {# Si hay sesión iniciada muestra perfil, acceso directo a panel interno (Admin=2 / Trabajador=4) y logout; si no, enlace a login #}
                 {% if session.get('id_usuario') %}
                     <a href="{{ url_for('cuenta.index') }}" class="action-btn" aria-label="Mi Cuenta">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -284,6 +295,7 @@
                 </button>
             </div>
 
+            {# Menú de navegación principal colapsable con enlaces a las secciones públicas de la tienda #}
             <nav class="nav collapse navbar-collapse order-xl-2" id="main-nav">
                 <a href="{{ url_for('inicio') }}" class="nav-link">Inicio</a>
                 <a href="{{ url_for('productos.catalogo') }}" class="nav-link">Catálogo</a>
@@ -294,10 +306,12 @@
         </div>
     </header>
 
+    {# Contenedor principal donde cada vista hija inyecta su contenido específico #}
     <main>
         {% block content %}{% endblock %}
     </main>
 
+    {# Contenedor flotante de notificaciones (toasts): renderiza los mensajes flash de Flask y es gestionado por notifications.js #}
     <!-- Sistema Unificado de Notificaciones -->
     <div id="notification-container" class="notification-container flash-messages" aria-live="polite">
         {% with mensajes = get_flashed_messages(with_categories=true) %}
@@ -320,6 +334,8 @@
         {% endwith %}
     </div>
 
+    {# Pie de página global con enlaces de navegación, información institucional y aviso legal de mayoría de edad (18+) #}
+    {# NOTA: Los enlaces secundarios de "Compañía" (salvo Sobre Nosotros) y todos los de "Soporte" tienen href="#" sin ruta asignada. #}
     <footer class="footer">
         <div class="container">
             <div class="footer-grid">
@@ -373,6 +389,8 @@
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        // Efecto visual en el encabezado fijo al hacer scroll:
+        // agrega o quita la clase CSS 'scrolled' cuando el desplazamiento vertical supera los 50 píxeles.
         // Header scroll effect
         const header = document.querySelector('.header');
         window.addEventListener('scroll', () => {
@@ -384,6 +402,7 @@
         });
     </script>
 
+    {# Scripts globales de notificaciones/validación HTML5, menú móvil, modal reutilizable de confirmación y bloque para scripts por vista #}
     <!-- Sistema Unificado de Notificaciones y Validaciones -->
     <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
     <script src="{{ url_for('static', filename='js/menu-movil.js') }}"></script>

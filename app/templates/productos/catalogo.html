@@ -1,7 +1,21 @@
-{# Catálogo público de productos: incluye filtros por búsqueda y categoría, y botón rápido para agregar al carrito #}
+{#
+  Vista del catálogo público de productos con buscador y filtro por categoría (productos/catalogo.html).
+  Ruta Flask: GET /productos/ (función catalogo en app/routes/productos.py).
+  Variables recibidas desde Flask:
+    - productos (list[dict]): productos activos agrupados con su lista 'variantes' y banderas 'disponible', 'tiene_stock' y 'total_stock'.
+    - categorias (list[dict]): categorías registradas para poblar el selector de filtrado.
+    - busqueda (str): término de búsqueda limpio aplicado (máximo 50 caracteres).
+    - categoria_seleccionada (str): ID de la categoría filtrada en query string (o cadena vacía).
+    - mensaje_busqueda (str | None): advertencia de validación cuando la búsqueda está vacía o excede el límite.
+    - error_bd (str | None): mensaje de error amigable si falla la consulta en MySQL.
+    - ejecutar_consulta (bool): indica si se ejecutó la búsqueda en base de datos.
+    - cart_count (int, global): total de unidades en el carrito del usuario autenticado.
+#}
+{# NOTA: A diferencia de versiones iniciales, las tarjetas del catálogo no incluyen botón directo de agregar al carrito; dirigen a productos.detalle para elegir presentación y cantidad. #}
 {% extends "base.html" %}
 {% block title %}Catálogo Premium — Beer House{% endblock %}
 {% block content %}
+{# Encabezado Hero del catálogo de productos #}
 <!-- Catalog Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -13,6 +27,7 @@
     </div>
 </section>
 
+{# Barra de filtros GET (búsqueda por texto y selector de categoría) y alertas condicionales de base de datos o validación #}
 <!-- Filter Section -->
 <section class="container">
     <form method="GET" action="{{ url_for('productos.catalogo') }}" class="filter-bar">
@@ -30,6 +45,7 @@
         </div>
         
         <div class="filter-category">
+            {# NOTA: La opción inicial tiene atributo disabled, por lo que tras elegir una categoría no se puede volver a "todas" desde el desplegable sin usar el botón "Limpiar". #}
             <select name="categoria" class="filter-select">
                 <option value="" disabled {% if not categoria_seleccionada %}selected{% endif %}>Elige una categoría</option>
                 {% for cat in categorias %}
@@ -60,6 +76,7 @@
     {% endif %}
 </section>
 
+{# Grilla principal de productos: muestra imagen, etiquetas de categoría/agotado, presentaciones con precio y enlace al detalle; o estado vacío contextual #}
 <!-- Products Grid -->
 <section class="container">
     {% if productos %}

@@ -1,60 +1,69 @@
 /* =====================================================
-   BEER HOUSE — Premium Liquor Store Design
-   Concept: International premium beverage brand
-   Typography: Playfair Display (titles) + Inter (body)
-   Colors: Dark charcoal/amber with gold accents
+   BEER HOUSE — Hoja de Estilos Principal del Sistema
+   -----------------------------------------------------
+   Concepto visual: Licorería premium oscura con acentos dorados
+   Tipografías: Playfair Display (títulos serif) + Inter (cuerpo)
+   Uso: Se enlaza en todo el proyecto:
+        - Sitio público (`app/templates/base.html`)
+        - Verificación de edad (`edad/verificar_edad.html` y `acceso_restringido.html`)
+        - Panel Administrador (`admin/base_admin.html`)
+        - Panel Trabajador (`trabajador/base_trabajador.html`)
    ===================================================== */
 
+/* Variables globales CSS (:root): paleta oscura, dorados, estados y espaciados */
 :root {
-    /* Premium Dark Palette */
+    /* Fondos oscuros escalonados (carbón profundo a gris tarjeta) */
     --bg-primary: #0a0a0a;
     --bg-secondary: #141414;
     --bg-tertiary: #1a1a1a;
     --bg-card: #1f1f1f;
     
-    /* Amber/Gold Accents */
+    /* Acentos ámbar y dorado característicos de la marca Beer House */
     --gold-primary: #d4a853;
     --gold-light: #e8c476;
     --gold-dark: #b8893d;
     --amber-glow: rgba(212, 168, 83, 0.15);
     
-    /* Text Colors */
+    /* Jerarquía de colores de texto sobre fondo oscuro */
     --text-primary: #f5f5f5;
     --text-secondary: #a0a0a0;
     --text-muted: #6b6b6b;
     
-    /* Status Colors */
+    /* Colores semánticos para estados de pedidos, stock y alertas */
     --success: #6f9a5b;
     --danger: #c24a3d;
     --warning: #d9a441;
     --info: #5b8fa8;
     
-    /* UI Elements */
+    /* Bordes sutiles y sombras suaves / resplandor dorado */
     --border-subtle: rgba(255, 255, 255, 0.08);
     --border-hover: rgba(212, 168, 83, 0.3);
     --shadow-soft: 0 4px 20px rgba(0, 0, 0, 0.4);
     --shadow-gold: 0 4px 30px rgba(212, 168, 83, 0.1);
     
-    /* Spacing */
+    /* Medidas estándar de contenedores y separación entre secciones */
     --container-max: 1400px;
     --section-spacing: 120px;
     --element-spacing: 32px;
     
-    /* Transitions */
+    /* Curvas de transición suaves reutilizadas en botones y tarjetas */
     --transition-smooth: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
     --transition-slow: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Reset básico universal: elimina márgenes/rellenos nativos y unifica box-sizing */
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
+/* Desplazamiento suave al navegar hacia anclas internas */
 html {
     scroll-behavior: smooth;
 }
 
+/* Estilos base del documento: fondo oscuro principal, fuente Inter y suavizado tipográfico */
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: var(--bg-primary);
@@ -65,7 +74,7 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
-/* Typography */
+/* Tipografía base: encabezados editoriales con Playfair Display y tamaños fluidos (clamp) */
 h1, h2, h3, h4, h5, h6 {
     font-family: 'Playfair Display', Georgia, serif;
     font-weight: 400;
@@ -95,7 +104,7 @@ a:hover {
     color: var(--gold-light);
 }
 
-/* Container */
+/* Contenedores centrados con ancho máximo (1400px general y 1000px estrecho) */
 .container {
     max-width: var(--container-max);
     margin: 0 auto;
@@ -109,7 +118,8 @@ a:hover {
 }
 
 /* ============================================
-   HEADER - Premium Navigation
+   ENCABEZADO Y BARRA DE NAVEGACIÓN PÚBLICA (.header / .nav)
+   Barra superior fija con desenfoque (glassmorphism), logo, enlaces y contador de carrito
    ============================================ */
 
 .header {
@@ -137,7 +147,7 @@ a:hover {
     gap: 48px;
 }
 
-/* Logo */
+/* Logotipo circular dorado y nombre de la tienda en el header */
 .logo {
     display: flex;
     align-items: center;
@@ -170,7 +180,7 @@ a:hover {
     text-transform: uppercase;
 }
 
-/* Navigation */
+/* Enlaces de navegación principal con subrayado animado dorado en hover/activo */
 .nav {
     display: flex;
     align-items: center;
@@ -215,7 +225,7 @@ a:hover {
     width: 100%;
 }
 
-/* Header Actions */
+/* Acciones derechas del header: acceso a Mi Cuenta, Login y Carrito con burbuja contadora */
 .header-actions {
     display: flex;
     align-items: center;
@@ -253,7 +263,7 @@ a:hover {
     text-align: center;
 }
 
-/* Mobile Menu */
+/* Botón hamburguesa del menú móvil público (controlado por menu-movil.js) */
 .mobile-toggle {
     display: none;
     background: none;
@@ -265,7 +275,8 @@ a:hover {
 }
 
 /* ============================================
-   HERO SECTION
+   SECCIÓN HERO BASE DE PORTADA (.hero)
+   Banner principal a pantalla completa con imagen de fondo oscurecida y llamada a la acción
    ============================================ */
 
 .hero {
@@ -370,7 +381,8 @@ a:hover {
 }
 
 /* ============================================
-   BUTTONS
+   SISTEMA DE BOTONES REUTILIZABLES (.btn)
+   Variantes principal dorada (.btn-primary), contorno (.btn-outline) y discreta (.btn-ghost)
    ============================================ */
 
 .btn {
@@ -425,7 +437,8 @@ a:hover {
 }
 
 /* ============================================
-   CATEGORIES PAGE STYLES
+   TARJETAS DE CATEGORÍAS (.category-card)
+   Efecto de elevación y brillo dorado al pasar el cursor
    ============================================ */
 
 .category-card {
@@ -438,7 +451,8 @@ a:hover {
 }
 
 /* ============================================
-   OFFERS PAGE STYLES
+   PÁGINA DE OFERTAS Y DESCUENTOS (.offer-*)
+   Banner destacado de promoción, insignias de porcentaje y precios antes/después
    ============================================ */
 
 .offer-banner {
@@ -537,7 +551,8 @@ a:hover {
 }
 
 /* ============================================
-   ABOUT PAGE STYLES
+   PÁGINA "SOBRE NOSOTROS" Y CONTACTO (.value-card / .team-card / .contact-*)
+   Tarjetas de valores de marca, equipo e información/formulario de contacto
    ============================================ */
 
 .value-card {
@@ -579,7 +594,7 @@ a:hover {
     line-height: 1.6;
 }
 
-/* Team Cards */
+/* Tarjetas de integrantes del equipo */
 .team-card {
     background: var(--bg-card);
     border: 1px solid var(--border-subtle);
@@ -617,7 +632,7 @@ a:hover {
     text-transform: uppercase;
 }
 
-/* Contact Info */
+/* Bloque de datos y formulario básico de contacto */
 .contact-info {
     display: flex;
     flex-direction: column;
@@ -930,6 +945,7 @@ a:hover {
     margin-top: 4px;
 }
 
+/* Adaptación responsiva de la página "Sobre Beer House" en tablets (<=992px) y móviles (<=640px) */
 @media (max-width: 992px) {
     .about-section {
         padding: 48px 0;
@@ -978,7 +994,8 @@ a:hover {
 }
 
 /* ============================================
-   CART PAGE STYLES
+   PÁGINA DEL CARRITO DE COMPRAS (.cart-*)
+   Distribución de 2 columnas: listado de ítems con cantidades/subtotales y tarjeta sticky de resumen
    ============================================ */
 
 .cart-layout {
@@ -1076,6 +1093,9 @@ a:hover {
     gap: 4px;
 }
 
+/* NOTA: `.quantity-label` se vuelve a declarar de forma global más abajo en la sección de
+   Detalle de Producto (con `display: block; font-size: 0.85rem; margin-bottom: 12px`),
+   sobrescribiendo por cascada el tamaño y margen pensados aquí para el carrito. */
 .quantity-label {
     font-size: 0.75rem;
     color: var(--text-muted);
@@ -1129,7 +1149,7 @@ a:hover {
     background: rgba(194, 74, 61, 0.1);
 }
 
-/* Cart Summary */
+/* Columna lateral fija (sticky) con el resumen económico del carrito */
 .cart-summary {
     position: sticky;
     top: 100px;
@@ -1197,7 +1217,7 @@ a:hover {
     margin: 16px 0 24px;
 }
 
-/* Trust Badges */
+/* Insignias de confianza y compra segura debajo del resumen del carrito */
 .trust-badges {
     display: flex;
     flex-direction: column;
@@ -1220,7 +1240,7 @@ a:hover {
     color: var(--gold-primary);
 }
 
-/* Empty Cart */
+/* Vista de estado vacío cuando el cliente aún no ha agregado productos al carrito */
 .empty-cart {
     text-align: center;
     padding: 80px 24px;
@@ -1246,7 +1266,8 @@ a:hover {
 }
 
 /* ============================================
-   CHECKOUT PAGE STYLES
+   PÁGINA DE CHECKOUT / FINALIZAR COMPRA (.checkout-*)
+   Formulario por pasos numerados (dirección de entrega y pago) + resumen lateral del pedido
    ============================================ */
 
 .checkout-container {
@@ -1269,6 +1290,8 @@ a:hover {
     padding: 32px;
 }
 
+/* NOTA: `.section-header` también se declara más adelante en la sección general SECTIONS
+   con `text-align: center; margin-bottom: 64px;`, lo que pisa `margin-bottom: 24px` por cascada. */
 .section-header {
     display: flex;
     align-items: center;
@@ -1297,7 +1320,7 @@ a:hover {
     font-size: 1.25rem;
 }
 
-/* Saved Options */
+/* Tarjetas seleccionables (radio oculto) para elegir direcciones u opciones guardadas del cliente */
 .saved-options {
     display: flex;
     flex-direction: column;
@@ -1305,6 +1328,8 @@ a:hover {
     margin-bottom: 24px;
 }
 
+/* NOTA: `.form-helper` aparece declarado 3 veces en este archivo (Checkout, Admin y Auth)
+   con distintos tamaños de fuente y márgenes. */
 .form-helper {
     font-size: 0.85rem;
     color: var(--text-muted);
@@ -1366,6 +1391,8 @@ a:hover {
     background: transparent;
 }
 
+/* NOTA: `.form-section-title` se redefine más abajo en la sección de formularios Admin
+   agregando borde inferior, padding y mayor `font-size`. */
 .form-section-title {
     font-size: 1rem;
     margin-bottom: 16px;
@@ -1380,7 +1407,8 @@ a:hover {
 }
 
 /* =====================================================
-   CHECKOUT — Luxury Payment Box ("Selecciona tu método de pago")
+   CHECKOUT — Caja Premium de Selección de Método de Pago (.checkout-payment-*)
+   Tarjetas interactivas (Contra entrega, PayPal, métodos guardados o nuevo método)
    ===================================================== */
 .section-header-content {
     display: flex;
@@ -1751,7 +1779,7 @@ a:hover {
     border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
-/* Checkout Sidebar */
+/* Barra lateral fija (sticky) del Checkout con desglose de productos e indicadores de seguridad */
 .checkout-sidebar {
     position: sticky;
     top: 100px;
@@ -1819,7 +1847,8 @@ a:hover {
 }
 
 /* ============================================
-   ACCOUNT PAGE STYLES
+   ÁREA "MI CUENTA" DEL CLIENTE (.account-* / .user-*)
+   Panel del cliente autenticado: tarjeta de perfil con avatar/estadísticas, menú lateral y tarjetas resumen
    ============================================ */
 
 .account-layout {
@@ -1829,7 +1858,7 @@ a:hover {
     margin: 48px 0;
 }
 
-/* Sidebar */
+/* Barra lateral fija de la cuenta del usuario */
 .account-sidebar {
     position: sticky;
     top: 100px;
@@ -1897,7 +1926,7 @@ a:hover {
     letter-spacing: 0.05em;
 }
 
-/* Account Navigation */
+/* Navegación vertical entre secciones de Mi Cuenta (Resumen, Pedidos, Direcciones, Pagos, Cerrar sesión) */
 .account-nav {
     display: flex;
     flex-direction: column;
@@ -1940,7 +1969,7 @@ a:hover {
     background: rgba(194, 74, 61, 0.1);
 }
 
-/* Account Content */
+/* Columna principal de contenido y cuadrícula de tarjetas en Mi Cuenta */
 .account-content {
     display: flex;
     flex-direction: column;
@@ -2033,7 +2062,7 @@ a:hover {
     background: var(--bg-tertiary);
 }
 
-/* Address/Payment Lists */
+/* Listas compactas de direcciones, métodos de pago y pedidos recientes en el resumen de cuenta */
 .address-list,
 .payment-list,
 .orders-list {
@@ -2083,7 +2112,7 @@ a:hover {
     color: var(--gold-primary);
 }
 
-/* Empty State Card */
+/* Tarjeta de estado vacío cuando el usuario no tiene registros en una sección de su cuenta */
 .empty-state-card {
     text-align: center;
     padding: 32px;
@@ -2106,7 +2135,7 @@ a:hover {
 }
 
 /* ============================================
-   ACCOUNT SUBPAGES STYLES
+   SUBPÁGINAS DE MI CUENTA (Historial de Pedidos, Direcciones y Métodos de Pago)
    ============================================ */
 
 .page-actions {
@@ -2117,7 +2146,9 @@ a:hover {
     gap: 16px;
 }
 
-/* Orders Page */
+/* Subpágina: Historial de Pedidos del cliente (.order-card y badges de estado .status-*) */
+/* NOTA: `.orders-list` ya fue definido líneas arriba junto a `.address-list, .payment-list` (con `gap: 12px`);
+   aquí se redefine con `gap: 16px`. */
 .orders-list {
     display: flex;
     flex-direction: column;
@@ -2281,7 +2312,7 @@ a:hover {
     margin-bottom: 32px;
 }
 
-/* Addresses Page */
+/* Subpágina: Libreta de Direcciones de Envío del cliente (.addresses-grid / .address-card) */
 .addresses-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -2404,7 +2435,7 @@ a:hover {
     margin-bottom: 32px;
 }
 
-/* Payment Methods Page */
+/* Subpágina: Métodos de Pago Guardados del cliente (.payment-methods-grid / .payment-card) */
 .payment-methods-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -2533,7 +2564,8 @@ a:hover {
 }
 
 /* ============================================
-   CONFIRMATION PAGE STYLES
+   PÁGINA DE CONFIRMACIÓN DE PEDIDO EXITOSO (.confirmation-* / .order-confirmation-*)
+   Banner verde de éxito tras finalizar compra y recibo detallado de ítems y total pagado
    ============================================ */
 
 .confirmation-hero {
@@ -2743,7 +2775,8 @@ a:hover {
 }
 
 /* ============================================
-   ADMIN DASHBOARD STYLES
+   PANEL DE ADMINISTRADOR Y TRABAJADOR (.admin-* / .kpi-*)
+   Cabecera dorada de dashboard, indicadores KPI, secciones, tablas de gestión y estados
    ============================================ */
 
 .admin-hero {
@@ -2776,7 +2809,7 @@ a:hover {
     margin: 32px 0;
 }
 
-/* KPI Grid */
+/* Cuadrícula de tarjetas de indicadores clave (KPIs: ventas, pedidos pendientes, bajo stock, etc.) */
 .kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -2876,7 +2909,7 @@ a:hover {
     text-overflow: ellipsis;
 }
 
-/* Admin Section */
+/* Contenedor de bloque / módulo dentro del panel administrativo */
 .admin-section {
     background: var(--bg-card);
     border: 1px solid var(--border-subtle);
@@ -2900,7 +2933,7 @@ a:hover {
     color: var(--text-primary);
 }
 
-/* Admin Table */
+/* Tablas de datos administrativas con contenedor de desplazamiento horizontal en pantallas chicas */
 .admin-table-container,
 .admin-table-container.table-responsive {
     width: 100%;
@@ -2962,7 +2995,7 @@ a:hover {
     color: var(--gold-primary);
 }
 
-/* Inline Form */
+/* Formularios rápidos en línea y selector desplegable para cambiar el estado de un pedido */
 .inline-form {
     display: inline;
 }
@@ -2987,6 +3020,10 @@ a:hover {
     border-color: var(--gold-primary);
 }
 
+/* NOTA: Las clases `.status-pendiente`, `.status-confirmado`, `.status-pagado`,
+   `.status-en-camino`, `.status-entregado` y `.status-cancelado` ya estaban definidas
+   en la sección de Pedidos de Mi Cuenta; aquí se vuelven a declarar de forma global
+   (sin acotarlas a `.status-select.status-*`), afectando también a los `.status-badge`. */
 .status-pendiente {
     border-color: var(--warning);
     color: var(--warning);
@@ -3013,7 +3050,7 @@ a:hover {
     color: var(--danger);
 }
 
-/* Empty State Admin */
+/* Mensaje de tabla vacía en módulos del panel administrativo */
 .empty-state-admin {
     text-align: center;
     padding: 64px 24px;
@@ -3030,7 +3067,7 @@ a:hover {
     margin: 0;
 }
 
-/* Admin Filter Bar */
+/* Barra de filtros rápidos por estado mediante botones tipo píldora (.filter-chip) */
 .admin-filter-bar {
     display: flex;
     align-items: center;
@@ -3067,7 +3104,7 @@ a:hover {
     border-color: var(--gold-primary);
 }
 
-/* Admin Detail Layout */
+/* Distribución de 2 columnas para vistas de detalle en el panel (contenido principal + barra lateral) */
 .admin-detail-layout {
     display: grid;
     grid-template-columns: 1fr 380px;
@@ -3092,7 +3129,7 @@ a:hover {
     background: var(--amber-glow);
 }
 
-/* Product Cell */
+/* Celda de producto en tablas admin (nombre principal + metadato secundario) */
 .product-cell {
     display: flex;
     flex-direction: column;
@@ -3109,7 +3146,7 @@ a:hover {
     color: var(--text-muted);
 }
 
-/* Info Grid */
+/* Lista clave-valor de metadatos en tarjetas laterales de detalle admin */
 .info-grid {
     display: flex;
     flex-direction: column;
@@ -3146,7 +3183,7 @@ a:hover {
     color: var(--text-primary);
 }
 
-/* Form Section */
+/* Bloques divisorios dentro de formularios administrativos extensos */
 .form-section {
     margin-bottom: 32px;
     padding-bottom: 32px;
@@ -3159,6 +3196,8 @@ a:hover {
     padding-bottom: 0;
 }
 
+/* NOTA: Segunda declaración global de `.form-section-title` y `.form-helper`
+   (sobrescriben los valores definidos antes en la sección de Checkout). */
 .form-section-title {
     font-size: 1.1rem;
     margin-bottom: 20px;
@@ -3173,7 +3212,7 @@ a:hover {
     margin-bottom: 20px;
 }
 
-/* Product Cell Large */
+/* Celda amplia de producto con miniatura cuadrada (.product-thumb) en tablas admin */
 .product-cell-large {
     display: flex;
     align-items: center;
@@ -3206,13 +3245,13 @@ a:hover {
     color: var(--text-muted);
 }
 
-/* Price Range */
+/* Rango de precios de presentaciones en el listado de productos */
 .price-range {
     font-size: 0.9rem;
     color: var(--text-primary);
 }
 
-/* Stock Badges */
+/* Badges de nivel de inventario: disponible (.stock-ok), bajo stock (.stock-low) y agotado (.stock-out) */
 .stock-badge {
     padding: 4px 8px;
     border-radius: 4px;
@@ -3240,7 +3279,7 @@ a:hover {
     border: 1px solid var(--danger);
 }
 
-/* Toggle Button */
+/* Botón interruptor para activar o desactivar productos/variantes/ofertas (.toggle-on / .toggle-off) */
 .toggle-btn {
     padding: 6px 12px;
     border: 1px solid var(--border-subtle);
@@ -3269,14 +3308,14 @@ a:hover {
     opacity: 0.9;
 }
 
-/* Action Buttons */
+/* Contenedor horizontal para botones de acción en cada fila de tabla (editar, variantes, eliminar) */
 .action-buttons {
     display: flex;
     gap: 8px;
     align-items: center;
 }
 
-/* Row Inactive */
+/* Resaltado semántico de filas en tablas de inventario (inactiva, stock crítico o stock en advertencia) */
 .row-inactive {
     opacity: 0.5;
     background: var(--bg-tertiary);
@@ -3290,7 +3329,7 @@ a:hover {
     background: rgba(217, 164, 65, 0.1);
 }
 
-/* Inventory Alerts */
+/* Tarjetas superiores de alerta de inventario (productos agotados o próximos a agotarse) */
 .inventory-alerts {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -3369,7 +3408,10 @@ a:hover {
     color: var(--warning);
 }
 
-/* Modal */
+/* ============================================
+   VENTANAS MODALES (.modal-overlay / .modal-container)
+   Diálogos emergentes centrados con fondo oscurecido (usados para confirmaciones y formularios rápidos)
+   ============================================ */
 .modal-overlay {
     position: fixed;
     top: 0;
@@ -3439,6 +3481,9 @@ a:hover {
     color: var(--danger);
 }
 
+/* NOTA: `.modal-icon` y `.modal-icon-danger` aparecen duplicados inmediatamente debajo;
+   la segunda regla de `.modal-icon-danger` sobrescribe el fondo `rgba(239, 68, 68, 0.1)`
+   por `rgba(194, 74, 61, 0.15)` y añade `border: 1px solid var(--danger)`. */
 .modal-icon {
     width: 48px;
     height: 48px;
@@ -3497,7 +3542,8 @@ a:hover {
 }
 
 /* =====================================================
-   UNIFIED NOTIFICATIONS & VALIDATION SYSTEM (BEER HOUSE)
+   SISTEMA UNIFICADO DE NOTIFICACIONES TOAST, FLASH Y VALIDACIÓN HTML5
+   Estiliza los elementos gestionados por `app/static/js/notifications.js`
    ===================================================== */
 
 /* Contenedor Flotante de Notificaciones */
@@ -3780,6 +3826,7 @@ input.is-valid {
     font-weight: 400;
 }
 
+/* Animaciones de entrada para notificaciones toast, tooltips de validación y mensajes inline */
 @keyframes bhSlideIn {
     from {
         opacity: 0;
@@ -3807,7 +3854,7 @@ input.is-valid {
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* Number Input Spinners Removal */
+/* Oculta las flechas nativas (spinners) de los campos numéricos en Chrome/Safari/Edge y Firefox */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -3818,7 +3865,10 @@ input[type="number"] {
     -moz-appearance: textfield;
 }
 
-/* Admin Sidebar */
+/* ============================================
+   ESTRUCTURA Y SIDEBAR LATERAL DE PANELES (ADMIN Y TRABAJADOR)
+   Oculta el header/footer públicos y dispone el menú lateral fijo (.admin-sidebar) + área de trabajo
+   ============================================ */
 body.admin-page, body.trabajador-page {
     display: flex;
     min-height: 100vh;
@@ -3987,6 +4037,8 @@ body.admin-page .footer, body.trabajador-page .footer {
 
 
 
+/* NOTA: `.action-buttons` ya fue declarado antes (con `align-items: center`); aquí se redefine
+   añadiendo `flex-wrap: nowrap; white-space: nowrap;` para evitar saltos de línea en tablas anchas. */
 .action-buttons {
     display: flex;
     gap: 8px;
@@ -3994,6 +4046,7 @@ body.admin-page .footer, body.trabajador-page .footer {
     white-space: nowrap;
 }
 
+/* Garantiza que enlaces, botones, controles y celdas de tabla del panel reciban clics sin bloqueos de z-index */
 .admin-content-wrapper a,
 .admin-content-wrapper button,
 .admin-content-wrapper input,
@@ -4010,6 +4063,7 @@ body.admin-page .footer, body.trabajador-page .footer {
     cursor: pointer;
 }
 
+/* NOTA: `.admin-table td` extiende la regla declarada anteriormente en la sección Admin Table. */
 .admin-table td {
     pointer-events: auto;
     position: relative;
@@ -4022,6 +4076,7 @@ body.admin-page .footer, body.trabajador-page .footer {
     position: relative;
     z-index: 30;
 }
+/* Campos compactos para edición rápida en línea dentro de tablas (ej. stock y precio de variantes) */
 .inline-input {
     padding: 6px 8px;
     background: var(--bg-tertiary);
@@ -4042,7 +4097,7 @@ body.admin-page .footer, body.trabajador-page .footer {
     text-align: right;
 }
 
-/* Form Container */
+/* Contenedor y tarjeta de formularios CRUD reutilizables (direcciones, pagos, productos, categorías) */
 .form-container {
     max-width: 700px;
     margin: 0 auto;
@@ -4098,7 +4153,8 @@ body.admin-page .footer, body.trabajador-page .footer {
 }
 
 /* ============================================
-   AUTH PAGES STYLES
+   PÁGINAS DE AUTENTICACIÓN: LOGIN, REGISTRO Y RECUPERACIÓN (.auth-*)
+   Layout de dos columnas (beneficios de registro + tarjeta de formulario) o centrado para login
    ============================================ */
 
 .auth-hero {
@@ -4126,7 +4182,7 @@ body.admin-page .footer, body.trabajador-page .footer {
     color: var(--text-secondary);
 }
 
-/* Auth Container */
+/* Contenedor principal de autenticación: 2 columnas en registro y 1 columna centrada en login */
 .auth-container {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -4144,7 +4200,7 @@ body.admin-page .footer, body.trabajador-page .footer {
     width: 100%;
 }
 
-/* Benefits Side */
+/* Columna izquierda con lista de beneficios para clientes registrados */
 .auth-benefits {
     padding: 32px 0;
 }
@@ -4198,7 +4254,7 @@ body.admin-page .footer, body.trabajador-page .footer {
     line-height: 1.6;
 }
 
-/* Form Wrapper */
+/* Envoltorio y tarjeta oscura para el formulario de inicio de sesión o registro */
 .auth-form-wrapper {
     position: sticky;
     top: 100px;
@@ -4229,7 +4285,7 @@ body.admin-page .footer, body.trabajador-page .footer {
     line-height: 1.6;
 }
 
-/* Auth Form */
+/* Campos, etiquetas y filas de formularios generales y de autenticación (.form-group / .form-input) */
 .auth-form {
     display: flex;
     flex-direction: column;
@@ -4293,13 +4349,15 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
     display: none !important;
 }
 
+/* NOTA: Tercera declaración global de `.form-helper` en este archivo
+   (reduce `font-size` a `0.8rem` y añade `margin-top: 4px`, pero conserva el `margin-bottom` heredado). */
 .form-helper {
     font-size: 0.8rem;
     color: var(--text-muted);
     margin-top: 4px;
 }
 
-/* Checkbox */
+/* Casilla de verificación (checkbox) con acento dorado */
 .checkbox-label {
     display: flex;
     align-items: center;
@@ -4316,7 +4374,7 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
     cursor: pointer;
 }
 
-/* Auth Links */
+/* Enlaces auxiliares en login/registro (ej. "¿Olvidaste tu contraseña?", ir a registrarse) */
 .auth-link {
     color: var(--gold-primary);
     text-decoration: none;
@@ -4332,7 +4390,7 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
     font-size: 0.85rem;
 }
 
-/* Social Login */
+/* Botones de inicio de sesión social (ej. Google) */
 .auth-social {
     margin-top: 32px;
     padding-top: 32px;
@@ -4377,7 +4435,7 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
     color: #4285F4;
 }
 
-/* Auth Footer Note */
+/* Nota inferior de cambio entre login/registro y utilidad de botón a ancho completo (.btn-block) */
 .auth-footer-note {
     margin-top: 24px;
     text-align: center;
@@ -4390,7 +4448,8 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
 }
 
 /* ============================================
-   ALERTS (Banners en página)
+   ALERTAS ESTÁTICAS EN PÁGINA (.alert)
+   Banners informativos incrustados dentro de formularios o contenedores (error, advertencia, éxito, info)
    ============================================ */
 
 .alert {
@@ -4417,6 +4476,8 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
     background: linear-gradient(90deg, rgba(239, 68, 68, 0.08) 0%, #181818 25%);
 }
 
+/* NOTA: `.alert-warning` ya había sido declarado en la sección de Alertas de Inventario
+   para `.alert-card.alert-warning`; esta segunda declaración sobrescribe `border-color` y `background`. */
 .alert-warning {
     border-left-color: var(--gold-primary, #d4a853);
     border-color: rgba(212, 168, 83, 0.3);
@@ -4436,13 +4497,16 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
 }
 
 /* ============================================
-   SECTIONS
+   SECCIONES GENERALES DEL SITIO PÚBLICO (section / .section-*)
+   Espaciado vertical estándar y encabezados centrados con subtítulo dorado en mayúsculas
    ============================================ */
 
 section {
     padding: var(--section-spacing) 0;
 }
 
+/* NOTA: Segunda declaración global de `.section-header`; sobrescribe `margin-bottom: 24px`
+   de la regla `.section-header` declarada antes en Checkout. */
 .section-header {
     text-align: center;
     margin-bottom: 64px;
@@ -4467,6 +4531,8 @@ section {
     line-height: 1.2;
 }
 
+/* NOTA: `.section-description` está declarado dos veces seguidas; el segundo bloque pisa
+   inmediatamente `max-width: 700px` -> `600px` y `line-height: 1.6` -> `1.8`. */
 .section-description {
     color: var(--text-secondary);
     font-size: 1.1rem;
@@ -4483,7 +4549,8 @@ section {
 }
 
 /* ============================================
-   GRID SYSTEM
+   SISTEMA DE REJILLAS REUTILIZABLES (.grid / .grid-2 / .grid-3 / .grid-4)
+   Utilidades CSS Grid de 2, 3 y 4 columnas iguales
    ============================================ */
 
 .grid {
@@ -4504,7 +4571,8 @@ section {
 }
 
 /* ============================================
-   CARDS
+   TARJETAS GENÉRICAS (.card)
+   Componente base para tarjetas informativas o promocionales con imagen superior y precio
    ============================================ */
 
 .card {
@@ -4554,7 +4622,8 @@ section {
 }
 
 /* ============================================
-   FOOTER
+   PIE DE PÁGINA PÚBLICO (.footer)
+   4 columnas con identidad de marca, navegación secundaria, soporte y derechos reservados
    ============================================ */
 
 .footer {
@@ -4625,7 +4694,8 @@ section {
 }
 
 /* ============================================
-   ANIMATIONS
+   ANIMACIONES GENERALES (@keyframes fadeInUp / fadeIn)
+   Aparición suave hacia arriba usada en banners hero
    ============================================ */
 
 @keyframes fadeInUp {
@@ -4645,7 +4715,8 @@ section {
 }
 
 /* ============================================
-   CATALOG PAGE STYLES
+   PÁGINA DE CATÁLOGO DE LICORES (.catalog-hero / .filter-bar / .products-grid / .product-card)
+   Cabecera del catálogo, buscador/filtro por categoría, grilla de tarjetas de producto y badges
    ============================================ */
 
 .catalog-hero {
@@ -4673,7 +4744,7 @@ section {
     color: var(--text-secondary);
 }
 
-/* Filter Bar */
+/* Barra superior de búsqueda por nombre y selector de categoría en el catálogo público */
 .filter-bar {
     display: flex;
     gap: 16px;
@@ -4746,7 +4817,7 @@ section {
     gap: 12px;
 }
 
-/* Products Grid */
+/* Cuadrícula auto-ajustable de productos del catálogo (mínimo 280px por columna) */
 .products-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -4754,7 +4825,7 @@ section {
     margin-bottom: 80px;
 }
 
-/* Product Card */
+/* Tarjeta individual de producto en catálogo: foto con zoom suave, insignia de categoría, marca y variantes */
 .product-card {
     background: var(--bg-card);
     border: 1px solid var(--border-subtle);
@@ -4880,7 +4951,7 @@ section {
     gap: 12px;
 }
 
-/* Empty State */
+/* Estado vacío cuando la búsqueda o filtro del catálogo no arroja productos */
 .empty-state {
     text-align: center;
     padding: 80px 24px;
@@ -4905,7 +4976,8 @@ section {
 }
 
 /* ============================================
-   PRODUCT DETAIL PAGE STYLES
+   PÁGINA DE DETALLE DE PRODUCTO (.breadcrumb / .product-detail / .variant-form)
+   Migas de pan, fotografía sticky, elección de presentación/stock y selector +/- de cantidad
    ============================================ */
 
 .breadcrumb {
@@ -4975,6 +5047,9 @@ section {
     margin-bottom: 16px;
 }
 
+/* NOTA: `.product-brand` ya fue definido en la sección de Tarjeta de Catálogo
+   (con `font-size: 0.8rem; margin-bottom: 8px; font-weight: 500`); esta segunda declaración
+   global cambia `font-size: 0.85rem` y `font-weight: 600` también en las tarjetas del catálogo. */
 .product-brand {
     font-size: 0.85rem;
     letter-spacing: 0.1em;
@@ -5003,7 +5078,7 @@ section {
     margin-bottom: 32px;
 }
 
-/* Variant Form */
+/* Formulario de selección de variante/presentación (ej. botella 750ml, six-pack) */
 .variant-form {
     background: var(--bg-card);
     border: 1px solid var(--border-subtle);
@@ -5077,11 +5152,12 @@ section {
     color: var(--text-muted);
 }
 
-/* Quantity Selector */
+/* Selector numérico de unidades con botones restar (-) y sumar (+) */
 .quantity-selector {
     margin-bottom: 24px;
 }
 
+/* NOTA: Segunda declaración global de `.quantity-label` (pisa el estilo de `.quantity-label` del Carrito). */
 .quantity-label {
     display: block;
     font-size: 0.85rem;
@@ -5143,7 +5219,7 @@ section {
     border-radius: 0 4px 4px 0;
 }
 
-/* Detail Actions */
+/* Botones de compra ("Agregar al carrito" / "Seguir comprando") y sellos de garantía del producto */
 .detail-actions {
     display: flex;
     gap: 16px;
@@ -5155,7 +5231,7 @@ section {
     font-size: 0.95rem;
 }
 
-/* Product Features */
+/* Sellos inferiores de envío seguro y autenticidad garantizada en el detalle */
 .product-features {
     display: flex;
     gap: 32px;
@@ -5438,6 +5514,7 @@ section {
     padding-top: 22px;
 }
 
+/* Adaptación responsiva del detalle de producto aislado (.product-detail-page) en <=992px y <=576px */
 @media (max-width: 992px) {
     .pdp-breadcrumb-wrap {
         padding-top: 88px;
@@ -5487,7 +5564,11 @@ section {
 }
 
 /* ============================================
-   RESPONSIVE DESIGN
+   DISEÑO RESPONSIVO GENERAL — BLOQUE BASE (<=1024px, <=768px y <=480px)
+   Ajustes iniciales para tablet y celular en grillas, catálogo, carrito, checkout, cuenta y admin.
+   NOTA: Más abajo existen bloques adicionales "RESPONSIVE – sitio público" y "RESPONSIVE – paneles"
+   con los mismos breakpoints (`1024px`, `768px`, `480px`) que refinan o sobrescriben varias de estas reglas
+   (por ejemplo `.products-grid`, `.grid-4`, `.contact-item` y `.action-buttons`).
    ============================================ */
 
 @media (max-width: 1024px) {
@@ -6095,7 +6176,10 @@ section {
         width: 100%;
     }
 }
-/* Admin Filters */
+/* ============================================
+   FILTROS MULTICAMPO EN MÓDULOS ADMIN (.admin-filters)
+   Formulario horizontal con búsqueda por texto, selectores y casilla "Solo stock bajo"
+   ============================================ */
 .admin-filters {
     background: var(--bg-card);
     border: 1px solid var(--border-subtle);
@@ -6140,6 +6224,8 @@ section {
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
+/* NOTA: `var(--accent-primary)` NO está definida en `:root` (la variable real del proyecto es
+   `var(--gold-primary)`), por lo que `border-color` aquí y `accent-color` más abajo quedan sin resolver. */
 .filter-group input[type="text"]:focus,
 .filter-group select:focus {
     outline: none;
@@ -6153,6 +6239,8 @@ section {
     height: 42px;
 }
 
+/* NOTA: `.checkbox-label`, `.checkbox-label input[type="checkbox"]` y `.filter-actions` ya estaban
+   definidos antes (en Auth y Catálogo) y aquí se vuelven a declarar de forma global sin acotar a `.admin-filters`. */
 .checkbox-label {
     display: flex;
     align-items: center;
@@ -6266,7 +6354,8 @@ section {
 }
 
 /* ============================================
-   MÓDULO DE REPORTES (ADMIN Y TRABAJADOR)
+   MÓDULO DE REPORTES Y ESTADÍSTICAS (ADMIN Y TRABAJADOR)
+   Selectores de rango de fechas oscuros, contenedor de gráficas Chart.js (.report-chart-wrapper) y top 10
    ============================================ */
 
 .filter-group input[type='date'] {
@@ -6322,7 +6411,9 @@ section {
 }
 
 /* ============================================
-   RESPONSIVE – sitio público
+   DISEÑO RESPONSIVO REFINADO — SITIO PÚBLICO (<=1024px, <=768px, <=480px)
+   Imágenes fluidas, áreas táctiles mínimas de 44px, menú móvil `.header .nav.is-open`,
+   catálogo a 2 columnas y alertas/toasts adaptables sin scroll horizontal
    ============================================ */
 
 img,
@@ -6412,6 +6503,10 @@ video {
     }
 
     /* Detalle de pedido (.bh-*) y páginas de error 404/500 (.bh-error-*) */
+    /* NOTA: Todas estas reglas base de `.bh-page-header`, `.bh-order-card`, `.bh-table` y
+       `.bh-error-page` (`errors/404.html` y `errors/500.html`) quedaron declaradas dentro de
+       `@media (max-width: 1024px)`, por lo que en pantallas de escritorio (`> 1024px`) pierden
+       sus estilos de centrado, tarjeta, tipografía y botones. */
     .bh-page-header,
     .bh-order-card,
     .bh-form-actions {
@@ -6660,6 +6755,8 @@ video {
         display: none;
     }
 
+    /* NOTA: Aquí `.header .nav` y `.mobile-toggle` cambian recién en `max-width: 768px`,
+       mientras que `menu-movil.js` y el `<style>` inline de `base.html` manejan el colapso desde `< 1200px`. */
     .mobile-toggle {
         display: inline-flex;
         align-items: center;
@@ -7394,7 +7491,9 @@ video {
 }
 
 /* ============================================
-   RESPONSIVE – paneles
+   DISEÑO RESPONSIVO — PANELES DE ADMINISTRADOR Y TRABAJADOR (<=1024px, <=768px, <=480px)
+   Barra superior móvil (.panel-topbar), drawer deslizable (.admin-sidebar.is-open) controlado por
+   `panel-movil.js`, overlay oscuro (.panel-sidebar-overlay), KPIs y tablas con scroll táctil
    ============================================ */
 
 .panel-topbar {
@@ -8096,7 +8195,7 @@ video {
     transform: translateX(4px);
 }
 
-/* Newsletter Section */
+/* Contenedor del formulario de suscripción al boletín (Newsletter) */
 .newsletter-section {
     padding: 0 0 72px;
     margin-top: 28px;
@@ -8211,6 +8310,7 @@ video {
     margin: 0;
 }
 
+/* Adaptación responsiva de Ofertas y Newsletter en tablets (<=768px) y móviles (<=480px) */
 @media (max-width: 768px) {
     .offers-section {
         padding: 40px 0 0;
@@ -8357,6 +8457,8 @@ video {
     margin-bottom: 34px;
 }
 
+/* NOTA: `var(--transition-normal)` no está definida en `:root` (donde solo existen
+   `--transition-smooth` y `--transition-slow`), por lo que esta propiedad `transition` se invalida. */
 .home-hero-actions .btn,
 .home-hero-actions .hero-cta {
     min-height: 48px;
@@ -8796,6 +8898,7 @@ video {
     box-shadow: 0 4px 20px rgba(212, 168, 83, 0.2);
 }
 
+/* Adaptación responsiva de la Página de Inicio (.home-*) en <=1024px, <=768px y <=480px */
 @media (max-width: 1024px) {
     .home-hero {
         min-height: 100vh;
@@ -9922,7 +10025,8 @@ video {
 }
 
 /* =====================================================
-   DETALLE DE PEDIDO ADMIN (.pd-*)
+   DETALLE DE PEDIDO ADMIN Y TRABAJADOR (.pd-*)
+   Cabecera de orden, tabla de ítems, tarjeta lateral de cambio de estado y grilla de datos del cliente
    ===================================================== */
 .pd-page {
     padding-top: 32px;
@@ -10182,6 +10286,8 @@ video {
 }
 
 /* Ajustes de tabla de productos en detalle de pedido (.pd-productos) */
+/* NOTA: `.pd-layout` y su regla `@media (max-width: 1024px)` ya habían sido declarados líneas arriba
+   con `minmax(0, 1.7fr) minmax(300px, 1fr)`; aquí se sobrescribe por `minmax(0, 2fr) minmax(280px, 1fr)`. */
 .pd-layout {
     grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
 }
@@ -10241,7 +10347,8 @@ video {
 }
 
 /* =====================================================
-   TABLA DE PRODUCTOS TRABAJADOR (.pt-*)
+   TABLA DE PRODUCTOS — PANEL TRABAJADOR (.pt-*)
+   Vista de solo lectura/consulta de productos y presentaciones con scroll horizontal en móvil
    ===================================================== */
 .pt-tabla {
     width: 100%;
@@ -10340,7 +10447,8 @@ video {
 }
 
 /* =====================================================
-   TABLA DE INVENTARIO TRABAJADOR (.pi-*)
+   TABLA DE INVENTARIO — PANEL TRABAJADOR (.pi-*)
+   Filtros adaptables, columnas numéricas alineadas y formulario compacto de ajuste de stock (.pi-stock-form)
    ===================================================== */
 .pi-filtros .filter-row {
     flex-wrap: wrap;

@@ -1,3 +1,10 @@
+{#
+  Plantilla: admin/proveedores/eliminar.html
+  Propósito: Pantalla dedicada de confirmación para eliminar un proveedor o desactivarlo si posee compras asociadas.
+  Permisos: Exclusivo para rol Administrador (id_rol = 2); bloquea el borrado físico cuando `proveedor.total_compras > 0`.
+  Variables recibidas desde Flask:
+    - proveedor (dict): información completa del proveedor (id_proveedor, nombre, identificacion, activo, total_compras, total_monto_compras).
+#}
 {% extends "admin/base_admin.html" %}
 {% block title %}Eliminar Proveedor: {{ proveedor.nombre }} — Admin — Beer House Premium{% endblock %}
 
@@ -45,6 +52,7 @@
         </div>
 
         <div style="padding: 20px 0;">
+            {# Resumen de datos identificativos y volumen de compras facturadas con el proveedor #}
             <!-- DATOS DEL PROVEEDOR -->
             <div class="info-grid" style="margin-bottom: 24px;">
                 <div class="info-item">
@@ -69,6 +77,7 @@
                 </div>
             </div>
 
+            {# Condicional de integridad referencial: si tiene compras sugiere desactivar; si no tiene, muestra el formulario POST de eliminación #}
             {% if proveedor.total_compras > 0 %}
             <!-- ADVERTENCIA DE BLOQUEO POR COMPRAS -->
             <div style="background: rgba(194, 74, 61, 0.12); border: 1px solid var(--danger); border-radius: 8px; padding: 18px; margin-bottom: 24px;">

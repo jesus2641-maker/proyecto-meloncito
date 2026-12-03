@@ -1,7 +1,14 @@
+{#
+  Vista de formulario para agregar un nuevo método de pago al perfil del cliente (cuenta/nuevo_metodo_pago.html).
+  Ruta Flask: GET / POST /cuenta/metodos-pago/nuevo (función nuevo_metodo_pago en app/routes/cuenta.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - No recibe variables locales específicas; emplea csrf_token(), mensajes flash y cart_count globales.
+#}
 {% extends "base.html" %}
 {% block title %}Nuevo Método de Pago — Beer House Premium{% endblock %}
 
 {% block content %}
+{# Encabezado Hero de registro de nuevo método de pago #}
 <!-- New Payment Method Hero Section -->
 <section class="catalog-hero">
     <div class="container">
@@ -36,6 +43,8 @@
                 <h2>Información del Método de Pago</h2>
             </div>
             
+            {# Formulario POST hacia cuenta.nuevo_metodo_pago con csrf_token(), selector de tipo de medio y referencia parcial #}
+            {# NOTA: Aquí se ofrecen opciones como Tarjeta de crédito/débito, PSE y Nequi/Daviplata (sin PayPal), pero carrito.checkout solo habilita métodos guardados de tipo 'Efectivo contra entrega' o 'PayPal', por lo que los otros tipos no se listan al finalizar compra. #}
             <form method="POST" action="{{ url_for('cuenta.nuevo_metodo_pago') }}" class="premium-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">

@@ -1,7 +1,17 @@
+{#
+  Vista de comprobante y confirmación exitosa de pedido (carrito/confirmacion.html).
+  Ruta Flask: GET /carrito/confirmacion/<int:id_pedido> (función confirmacion en app/routes/carrito.py, protegida con @requiere_login).
+  Variables recibidas desde Flask:
+    - pedido (dict): cabecera completa del pedido validado para el usuario en sesión (id_pedido, nombre_estado,
+      fecha_pedido, usuario_nombre, usuario_email, dir_alias, linea_direccion, ciudad, departamento, tipo_pago, detalle_pago, total).
+    - detalles (list[dict]): ítems adquiridos en la orden (nombre_producto, presentacion, cantidad, precio_unitario, subtotal).
+    - cart_count (int, global): contador del carrito (0 tras vaciarse en la transacción del pedido).
+#}
 {% extends "base.html" %}
 {% block title %}Pedido Confirmado #{{ pedido.id_pedido }} — Beer House Premium{% endblock %}
 
 {% block content %}
+{# Encabezado Hero de confirmación exitosa de la compra #}
 <!-- Confirmation Hero Section -->
 <section class="confirmation-hero">
     <div class="container">
@@ -18,6 +28,7 @@
     </div>
 </section>
 
+{# Contenedor principal con la ficha resumen del pedido, desglose de productos comprados y accesos posteriores #}
 <section class="container">
     <div class="confirmation-wrapper">
         <div class="order-confirmation-card">
@@ -86,6 +97,7 @@
         </div>
     </div>
 
+    {# Acciones finales para continuar comprando en el catálogo o consultar el historial de pedidos del cliente #}
     <div class="confirmation-actions">
         <a href="{{ url_for('productos.catalogo') }}" class="btn btn-primary btn-lg">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
