@@ -7,5 +7,5 @@ mysql-connector-python==8.4.0   # Conector oficial de MySQL / TiDB Cloud con sop
 python-dotenv==1.0.1            # Carga variables de entorno desde el archivo .env en local
 cloudinary==1.46.2              # SDK para subir y eliminar imágenes de productos y categorías en la nube
 sib-api-v3-sdk==7.6.0           # SDK de Brevo (Sendinblue) para correos de bienvenida y pedidos
-requests==2.32.3                # Cliente HTTP auxiliar requerido por integraciones externas
+requests==2.34.2                # Cliente HTTP auxiliar requerido por integraciones externas
 gunicorn==23.0.0                # Servidor WSGI de producción utilizado en Render y Docker
