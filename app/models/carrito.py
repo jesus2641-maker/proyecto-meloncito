@@ -10,6 +10,65 @@ items del carrito, cantidades y la consulta de ofertas vigentes asociadas.
 from app.utils.db import get_connection
 
 
+def _ofertas_vigentes(cursor, ids_variante, ids_producto):
+    """
+    Consulta las ofertas activas y vigentes para las variantes y productos indicados,
+    sin usar subconsultas dentro de cláusulas ON (compatible con TiDB Cloud).
+
+    Prioriza la oferta específica de variante sobre la general del producto y,
+    dentro de cada grupo, conserva la más reciente.
+
+    Args:
+        cursor: Cursor activo en modo diccionario (`dictionary=True`).
+        ids_variante (Iterable[int]): IDs de variantes a consultar.
+        ids_producto (Iterable[int]): IDs de productos a consultar.
+
+    Returns:
+        tuple[dict, dict]: `(ofertas_por_variante, ofertas_por_producto)` mapeando
+            cada ID a su mejor diccionario de oferta vigente.
+    """
+    variante_ids = list(dict.fromkeys(v for v in ids_variante if v is not None))
+    producto_ids = list(dict.fromkeys(p for p in ids_producto if p is not None))
+    if not variante_ids and not producto_ids:
+        return {}, {}
+
+    condiciones = []
+    params = []
+    if variante_ids:
+        ph_variantes = ", ".join(["%s"] * len(variante_ids))
+        condiciones.append(f"o.id_variante IN ({ph_variantes})")
+        params.extend(variante_ids)
+    if producto_ids:
+        ph_productos = ", ".join(["%s"] * len(producto_ids))
+        condiciones.append(f"(o.id_variante IS NULL AND o.id_producto IN ({ph_productos}))")
+        params.extend(producto_ids)
+
+    filtro_ids = " OR ".join(condiciones)
+    cursor.execute(f"""
+        SELECT o.id_oferta, o.id_variante, o.id_producto,
+               o.precio_oferta, o.descuento_porcentaje,
+               o.titulo AS oferta_titulo
+        FROM ofertas o
+        WHERE o.activa = TRUE
+          AND (o.fecha_inicio IS NULL OR o.fecha_inicio <= NOW())
+          AND (o.fecha_fin IS NULL OR o.fecha_fin > NOW())
+          AND ({filtro_ids})
+        ORDER BY (o.id_variante IS NOT NULL) DESC, o.fecha_creacion DESC, o.id_oferta DESC
+    """, tuple(params))
+    ofertas = cursor.fetchall()
+
+    # Priorizar oferta de variante sobre oferta de producto; `setdefault` conserva solo la más reciente
+    ofertas_por_variante = {}
+    ofertas_por_producto = {}
+    for oferta in ofertas:
+        if oferta["id_variante"] is not None:
+            ofertas_por_variante.setdefault(oferta["id_variante"], oferta)
+        else:
+            ofertas_por_producto.setdefault(oferta["id_producto"], oferta)
+
+    return ofertas_por_variante, ofertas_por_producto
+
+
 class Carrito:
     """
     Modelo que representa la cabecera del carrito de compras de un usuario
@@ -86,38 +145,12 @@ class Carrito:
             if not items:
                 return []
 
-            # Extraemos IDs únicos de variantes y productos para armar los placeholders `%s` dinámicos
-            variante_ids = list({item["id_variante"] for item in items})
-            producto_ids = list({item["id_producto"] for item in items})
-            ph_variantes = ", ".join(["%s"] * len(variante_ids))
-            ph_productos = ", ".join(["%s"] * len(producto_ids))
-
-            # Segunda consulta: ofertas vigentes para las variantes o productos del carrito.
-            # Se ordena poniendo primero las ofertas específicas de variante antes que las generales del producto.
-            cursor.execute(f"""
-                SELECT o.id_oferta, o.id_variante, o.id_producto,
-                       o.precio_oferta, o.descuento_porcentaje,
-                       o.titulo AS oferta_titulo
-                FROM ofertas o
-                WHERE o.activa = TRUE
-                  AND (o.fecha_inicio IS NULL OR o.fecha_inicio <= NOW())
-                  AND (o.fecha_fin IS NULL OR o.fecha_fin > NOW())
-                  AND (
-                      o.id_variante IN ({ph_variantes})
-                      OR (o.id_variante IS NULL AND o.id_producto IN ({ph_productos}))
-                  )
-                ORDER BY (o.id_variante IS NOT NULL) DESC, o.fecha_creacion DESC, o.id_oferta DESC
-            """, tuple(variante_ids + producto_ids))
-            ofertas = cursor.fetchall()
-
-            # Priorizar oferta de variante sobre oferta de producto; `setdefault` conserva solo la más reciente
-            ofertas_por_variante = {}
-            ofertas_por_producto = {}
-            for oferta in ofertas:
-                if oferta["id_variante"] is not None:
-                    ofertas_por_variante.setdefault(oferta["id_variante"], oferta)
-                else:
-                    ofertas_por_producto.setdefault(oferta["id_producto"], oferta)
+            # Segunda consulta: ofertas vigentes para las variantes y productos del carrito
+            variante_ids = [item["id_variante"] for item in items]
+            producto_ids = [item["id_producto"] for item in items]
+            ofertas_por_variante, ofertas_por_producto = _ofertas_vigentes(
+                cursor, variante_ids, producto_ids
+            )
 
             # Adjuntamos a cada ítem del carrito los datos de la mejor oferta encontrada (o None si no tiene)
             for item in items:
@@ -271,37 +304,42 @@ class CarritoItem:
         cursor = None
         try:
             cursor = conn.cursor(dictionary=True)
-            # Unir con variantes, productos y ofertas vigentes para validar stock y precios
+            # Consulta principal sin subconsulta en ON (compatible con TiDB Cloud)
             cursor.execute("""
                 SELECT ci.id_item, ci.id_carrito, ci.id_variante, ci.cantidad,
                        v.presentacion, v.precio, v.stock,
-                       p.nombre_producto, p.activo, p.id_producto,
-                       o.id_oferta, o.precio_oferta, o.descuento_porcentaje
+                       p.nombre_producto, p.activo, p.id_producto
                 FROM carrito_items ci
                 JOIN variantes_producto v ON ci.id_variante = v.id_variante
                 JOIN productos p ON v.id_producto = p.id_producto
-                LEFT JOIN ofertas o ON (o.id_variante = v.id_variante OR (o.id_variante IS NULL AND o.id_producto = p.id_producto))
-                    AND o.activa = TRUE
-                    AND (o.fecha_inicio IS NULL OR o.fecha_inicio <= NOW())
-                    AND (o.fecha_fin IS NULL OR o.fecha_fin > NOW())
-                    AND o.id_oferta = (
-                        SELECT o2.id_oferta
-                        FROM ofertas o2
-                        WHERE (o2.id_variante = v.id_variante OR (o2.id_variante IS NULL AND o2.id_producto = p.id_producto))
-                            AND o2.activa = TRUE
-                            AND (o2.fecha_inicio IS NULL OR o2.fecha_inicio <= NOW())
-                            AND (o2.fecha_fin IS NULL OR o2.fecha_fin > NOW())
-                        ORDER BY (o2.id_variante IS NOT NULL) DESC, o2.fecha_creacion DESC, o2.id_oferta DESC
-                        LIMIT 1
-                    )
                 WHERE ci.id_item = %s
             """, (id_item,))
             item = cursor.fetchone()
+            if not item:
+                return None
+
+            ofertas_por_variante, ofertas_por_producto = _ofertas_vigentes(
+                cursor,
+                [item["id_variante"]],
+                [item["id_producto"]],
+            )
+            oferta = (
+                ofertas_por_variante.get(item["id_variante"])
+                or ofertas_por_producto.get(item["id_producto"])
+            )
+            if oferta:
+                item["id_oferta"] = oferta["id_oferta"]
+                item["precio_oferta"] = oferta["precio_oferta"]
+                item["descuento_porcentaje"] = oferta["descuento_porcentaje"]
+            else:
+                item["id_oferta"] = None
+                item["precio_oferta"] = None
+                item["descuento_porcentaje"] = None
+            return item
         finally:
             if cursor is not None:
                 cursor.close()
             conn.close()
-        return item
 
     @staticmethod
     def actualizar_cantidad(id_item, nueva_cantidad, id_carrito=None):
