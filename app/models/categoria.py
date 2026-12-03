@@ -169,6 +169,9 @@ class Categoria:
             categoria = cursor.fetchone()
             
             # Eliminar imagen de Cloudinary si existe un public_id asociado
+            # NOTA: Aquí se borra la imagen en Cloudinary antes del `conn.commit()`. Si el DELETE en MySQL
+            # falla después, el rollback restaura la fila en BD pero la imagen externa ya no existirá
+            # (ver `Producto.eliminar` donde se borra después del commit).
             if categoria and categoria.get('imagen_public_id'):
                 delete_image(categoria['imagen_public_id'])
             

@@ -28,8 +28,11 @@ from app.models.compra import Compra, CompraDetalle
 from app.models.reporte import Reporte
 # Importación del modelo de transacciones de pago (PayPal)
 from app.models.pago import Pago
+# NOTA: El modelo `Oferta` (`app/models/oferta.py`) no está reexportado aquí;
+# las rutas que lo usan lo importan directamente desde `app.models.oferta`.
 
-# Lista explícita de símbolos públicos exportados al hacer `from app.models import *`
+# Lista explícita de símbolos públicos exportados al hacer `from app.models import *`.
+# Facilita que las rutas importen varios modelos en una sola línea limpia.
 __all__ = [
     "Usuario",
     "Categoria",

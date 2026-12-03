@@ -41,6 +41,8 @@ class Direccion:
             cursor = conn.cursor()
 
             # Si se marca como principal, desmarcar las demás direcciones del usuario
+            # NOTA: El UPDATE e INSERT ocurren en la misma transacción pero sin bloqueo `FOR UPDATE`,
+            # suficiente para uso normal de un cliente desde su perfil o checkout.
             if es_principal:
                 cursor.execute(
                     "UPDATE direcciones SET es_principal = 0 WHERE id_usuario = %s",
@@ -124,8 +126,10 @@ class Direccion:
             bool: True si existen pedidos que referencian la dirección, False en caso contrario.
         """
         conn = get_connection()
+        # NOTA: A diferencia de los otros métodos, aquí `cursor` se crea fuera del `try`.
         cursor = conn.cursor()
         try:
+            # Si algún pedido histórico apunta a esta dirección, no debe borrarse por integridad referencial
             cursor.execute(
                 "SELECT COUNT(*) FROM pedidos WHERE id_direccion = %s",
                 (id_direccion,)

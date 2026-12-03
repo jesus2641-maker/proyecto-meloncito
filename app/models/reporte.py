@@ -152,10 +152,13 @@ class Reporte:
             for fila in filas
         }
 
+        # NOTA: En modo `"mes"` se retornan únicamente los meses que tuvieron al menos una venta
+        # (no se rellenan con 0 los meses vacíos, a diferencia del modo `"dia"` aquí abajo).
         if agrupar == "mes":
             return list(por_periodo.values())
 
-        # Modo día: generar un registro por cada día del rango, aunque no haya ventas
+        # Modo día: generar un registro por cada día del rango, aunque no haya ventas,
+        # para que la línea de tiempo en la gráfica del dashboard no tenga saltos de fechas
         resultado = []
         dia = desde
         while dia <= hasta:

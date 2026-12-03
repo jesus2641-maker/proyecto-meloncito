@@ -251,6 +251,8 @@ class Usuario:
             email (str): Nuevo correo electrónico.
             contraseña (str, optional): Nueva contraseña en texto plano para hashear.
         """
+        # NOTA: El parámetro `contraseña` y el método `verificar_contraseña` usan la letra `ñ`
+        # en su identificador (válido en Python 3, pero conviene tenerlo presente al llamarlos por nombre).
         from werkzeug.security import generate_password_hash
         conn = get_connection()
         cursor = None

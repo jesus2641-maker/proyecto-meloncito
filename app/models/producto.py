@@ -346,6 +346,8 @@ class Producto:
             ValueError: Si no se pudo generar un ID válido.
         """
         # Validar y truncar la descripción a un máximo de 100 caracteres
+        # NOTA: `crear` trunca silenciosamente la descripción a 100 caracteres, mientras que `actualizar`
+        # (más abajo) no aplica este recorte, generando una pequeña asimetría entre creación y edición.
         if descripcion and len(descripcion) > 100:
             descripcion = descripcion[:100]
         
@@ -464,6 +466,9 @@ class Producto:
 
         try:
             # Verificar que ninguna variante del producto esté referenciada en pedidos, compras o carritos
+            # NOTA: El docstring indica que permite eliminar si los pedidos están entregados o cancelados,
+            # pero en realidad estas 3 consultas bloquean el borrado si existe CUALQUIER registro histórico
+            # en `pedido_detalle`, `compra_detalle` o `carrito_items` (para cuidar la integridad contable).
             cursor.execute("""
                 SELECT COUNT(*) AS total
                 FROM pedido_detalle pd
@@ -609,6 +614,8 @@ class VarianteProducto:
         if not REGEX_PRECIO.match(texto):
             raise ValueError("El precio debe ser mayor a cero")
 
+        # NOTA: Aunque se valida primero con `Decimal` y expresión regular, aquí se retorna como `float`;
+        # MySQL igualmente redondea a `DECIMAL(10,2)` al guardar en `variantes_producto.precio`.
         valor = float(texto)
         if valor <= 0:
             raise ValueError("El precio debe ser mayor a cero")

@@ -101,11 +101,15 @@ class Compra:
         total_compra = sum(it["subtotal"] for it in items_procesados)
 
         # 3. Transacción atómica en la base de datos
+        # NOTA: Se apoya en el modo transaccional por defecto del conector (`autocommit=False`),
+        # sin invocar `conn.start_transaction()` explícitamente como sí hacen `Pedido` y `Pago`.
         conn = get_connection()
         cursor = conn.cursor(dictionary=True)
 
         try:
             # A. Verificar existencia del proveedor
+            # NOTA: Aunque se consulta la columna `activo`, no se valida `proveedor["activo"]`,
+            # por lo que actualmente el modelo permite registrar compras a proveedores inactivos.
             cursor.execute("SELECT id_proveedor, nombre, activo FROM proveedores WHERE id_proveedor = %s", (id_proveedor,))
             proveedor = cursor.fetchone()
             if not proveedor:
@@ -298,6 +302,9 @@ class CompraDetalle:
         cursor = None
         try:
             cursor = conn.cursor(dictionary=True)
+            # Une el detalle de compra con variante, producto y categoría para mostrar la factura completa.
+            # NOTA: Al hacer LEFT JOIN con `productos_categorias` sin `GROUP BY`, si un producto tiene
+            # varias categorías asignadas, su línea de detalle aparecerá repetida una vez por categoría.
             cursor.execute("""
                 SELECT cd.id_detalle_compra, cd.id_compra, cd.id_variante,
                        cd.cantidad, cd.precio_unitario, cd.subtotal,

@@ -47,6 +47,8 @@ class Proveedor:
             if activos_solo:
                 query += " AND p.activo = TRUE"
             # Aplicar filtro de búsqueda por nombre o NIT/identificación usando LIKE
+            # NOTA: Aquí no se escapan los comodines `%` ni `_` del texto de búsqueda
+            # (a diferencia de `Producto.listar_con_variantes`), aunque sí usa parámetros preparados `%s`.
             if busqueda:
                 query += " AND (p.nombre LIKE %s OR p.identificacion LIKE %s)"
                 b_param = f"%{busqueda}%"

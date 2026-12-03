@@ -69,6 +69,9 @@ class MetodoPago:
             cursor = conn.cursor()
 
             # Sanitizar detalle si el tipo corresponde a una tarjeta bancaria
+            # NOTA: En la lista falta `'tarjeta de débito'` con tilde (`é`), que es como está definido en
+            # `TIPOS_PAGO` (`app/utils/validaciones.py`). De todos modos, `validar_detalle_pago` en la capa
+            # de rutas rechaza cualquier detalle con 12 o más dígitos antes de llegar aquí.
             if detalle and tipo.lower() in ['tarjeta de crédito', 'tarjeta de debito', 'tarjeta']:
                 detalle = MetodoPago.sanitizar_detalle_tarjeta(detalle)
 

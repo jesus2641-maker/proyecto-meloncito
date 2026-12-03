@@ -67,6 +67,9 @@ class Oferta:
         try:
             cursor = conn.cursor(dictionary=True)
             # Consultar ofertas habilitadas cuya fecha de finalización aún no ha vencido
+            # NOTA: Esta consulta no filtra `o.fecha_inicio <= NOW()` ni `p.activo = TRUE`
+            # (a diferencia de `Carrito.obtener_items`, que sí valida `fecha_inicio <= NOW()`),
+            # por lo que una oferta programada a futuro podría listarse antes de su inicio.
             cursor.execute("""
                 SELECT o.*, p.nombre_producto, p.marca, p.imagen_url,
                        GROUP_CONCAT(DISTINCT c.nombre_categoria) AS categorias,
@@ -130,8 +133,10 @@ class Oferta:
         Returns:
             Decimal: Precio promocional redondeado a 2 decimales con ROUND_HALF_UP.
         """
+        # Se pasa por `str()` antes de `Decimal` para evitar imprecisiones binarias de `float`
         precio_dec = Decimal(str(precio))
         descuento_dec = Decimal(str(descuento))
+        # Fórmula: precio_final = precio * (1 - descuento / 100), redondeado comercialmente a 2 decimales
         return (
             precio_dec * (Decimal("1") - descuento_dec / Decimal("100"))
         ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

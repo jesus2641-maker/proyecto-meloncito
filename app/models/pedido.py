@@ -124,7 +124,8 @@ class Pedido:
             """, (id_usuario, id_direccion, id_metodo_pago, total))
             id_pedido = cursor.lastrowid
 
-            # 2. Verificar y descontar stock de cada ítem en una sola operación atómica
+            # 2. Verificar y descontar stock de cada ítem en una sola operación atómica.
+            # La condición `AND stock >= %s` evita dejar el stock en negativo si dos clientes compran al tiempo.
             for item in items:
                 cursor.execute(
                     "UPDATE variantes_producto SET stock = stock - %s WHERE id_variante = %s AND stock >= %s",
@@ -155,6 +156,7 @@ class Pedido:
                     return error_info
 
             # 3. Crear detalles del pedido congelando el precio vigente al momento de compra
+            # (así el historial del pedido no cambia si el admin sube precios más adelante)
             for item in items:
                 precio_final = item["precio_oferta"] if item.get("precio_oferta") is not None else item["precio"]
                 cursor.execute("""
@@ -177,6 +179,8 @@ class Pedido:
 
         except Exception:
             # Ante cualquier error inesperado, revertir y registrar la traza completa
+            # NOTA: Al capturar `Exception` y devolver `None`, el controlador solo sabe que falló,
+            # pero el detalle exacto queda únicamente en los logs del servidor.
             conn.rollback()
             cursor.close()
             conn.close()
@@ -420,6 +424,9 @@ class Pedido:
         Args:
             id_pedido (int): ID del pedido a eliminar.
         """
+        # NOTA: Este método borra el pedido físicamente sin devolver stock a `variantes_producto`
+        # ni borrar registros previos en `pagos` (que tienen `ON DELETE RESTRICT`), por lo que
+        # para cancelaciones reales de negocio siempre debe usarse `actualizar_estado` o `cancelar_pedido_con_reembolso`.
         conn = get_connection()
         cursor = conn.cursor()
         try:

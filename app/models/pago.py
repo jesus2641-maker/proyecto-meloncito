@@ -79,7 +79,9 @@ class Pago:
                 (id_pedido, ESTADO_PAGO_PENDIENTE),
             )
             existente = cursor.fetchone()
-            # Normalizar valores numéricos y código de moneda
+            # Normalizar valores numéricos y código de moneda con Decimal para no perder centavos
+            # NOTA: Cuando se llama desde `iniciar_pago`, `monto` recibe el total en COP (`pedidos.total`),
+            # mientras que `moneda` recibe `'USD'` y `monto_usd` guarda el equivalente convertido a dólares.
             monto_dec = Decimal(str(monto))
             moneda_norm = (moneda or "USD").strip().upper()
             tasa_dec = Decimal(str(tasa_cop_usd)) if tasa_cop_usd is not None else None
