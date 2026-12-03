@@ -73,6 +73,8 @@ def obtener_o_crear_metodo_pago(cursor, id_usuario):
     fila = cursor.fetchone()
     if fila:
         return fila["id_metodo_pago"]
+    # NOTA: Aquí se inserta `tipo = 'Efectivo'`, mientras que en `app/utils/validaciones.py` (`TIPOS_PAGO`)
+    # el nombre estándar usado por el formulario web es `'Efectivo contra entrega'`.
     cursor.execute(
         "INSERT INTO metodos_pago (id_usuario, tipo, detalle, es_predeterminado) VALUES (%s, 'Efectivo', 'Pago contra entrega', TRUE)",
         (id_usuario,)
@@ -168,6 +170,12 @@ def crear_compras(cursor, id_usuario, variantes, ahora, total_compras=3):
 
 
 def main():
+    """
+    Punto de entrada del generador de datos demo.
+    Verifica precondiciones (tabla `pedidos` vacía, cliente demo, variantes activas y catálogo
+    de estados) y crea pedidos y compras dentro de una única transacción reproducible.
+    """
+    # Semilla fija para que siempre se generen exactamente los mismos datos de prueba
     random.seed(42)
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)

@@ -4,10 +4,11 @@ Ejecuta la consulta de variantes y productos e imprime una tabla legible y un re
 """
 
 import sys
+# NOTA: `os` está importado pero no se utiliza directamente en este script.
 import os
 from pathlib import Path
 
-# Asegurar que el directorio raíz esté en sys.path
+# Asegurar que el directorio raíz esté en sys.path para poder importar `app` y `config`
 RAIZ = Path(__file__).resolve().parent.parent
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
@@ -17,15 +18,26 @@ from config import Config
 
 
 def diagnosticar_stock():
+    """
+    Consulta el inventario actual de todas las variantes en la base de datos,
+    imprime una tabla alineada en consola y devuelve un resumen estadístico.
+
+    Returns:
+        dict: Totales de variantes analizadas (`total`, `con_stock`, `stock_cero`,
+            `stock_null` y nombre real de `database`).
+    """
     print("=" * 75)
     print("DIAGNÓSTICO DE STOCK DE VARIANTES - BEER HOUSE")
     print(f"Base de datos configurada (Config.DATABASE_NAME): {Config.DATABASE_NAME}")
     print("=" * 75)
 
     try:
+        # NOTA: Si ocurre una excepción antes de cerrar `cursor` y `conn`, la conexión no se devuelve
+        # explícitamente al pool en un bloque `finally` (aceptable en un script CLI de ejecución única).
         conn = get_connection()
         cursor = conn.cursor(dictionary=True)
 
+        # Confirmamos a qué base de datos física estamos conectados realmente
         cursor.execute("SELECT DATABASE()")
         db_actual = cursor.fetchone()
         nombre_bd = list(db_actual.values())[0] if db_actual else "Desconocida"

@@ -1,7 +1,12 @@
--- ============================================
--- Beer House - Datos de prueba (Precios en COP)
--- Tasa de conversión aplicada: 1 USD = 3.305 COP
--- ============================================
+-- ============================================================================
+-- Beer House — Datos semilla alternativos (Precios en Pesos Colombianos - COP)
+-- Propósito: Cargar el mismo catálogo base pero con precios ya convertidos a COP
+--            (tasa de referencia usada al generarlo: 1 USD = 3.305 COP).
+-- Relaciones pobladas:
+--   - productos_categorias conecta productos <-> categorias
+--   - usuarios referencia roles (2=admin, 4=trabajador, 1=cliente) con hash scrypt
+--   - variantes_producto referencia productos(id_producto)
+-- ============================================================================
 
 USE beerhouse_db;
 

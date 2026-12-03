@@ -45,6 +45,9 @@ def limpiar_detalles_pago():
         candidatos = []
         for fila in filas:
             digitos = extraer_digitos(fila.get("detalle"))
+            # NOTA: Este script enmascara desde 12 dígitos usando el formato `'Terminada en XXXX'`
+            # (coherente con `validar_detalle_pago`), mientras que `MetodoPago.sanitizar_detalle_tarjeta`
+            # enmascara desde 13 dígitos con formato `'**** **** **** XXXX'`.
             if len(digitos) >= 12:
                 nuevo_detalle = "Terminada en " + digitos[-4:]
                 candidatos.append((fila, nuevo_detalle))

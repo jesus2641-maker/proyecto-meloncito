@@ -34,6 +34,7 @@ _RE_ADD_UNIQUE = re.compile(r"\bADD\s+UNIQUE\s+(?:KEY|INDEX)\s+`?([A-Za-z0-9_]+)
 
 
 def _columna_existe(cursor, db_name: str, tabla: str, columna: str) -> bool:
+    """Consulta `information_schema.COLUMNS` para saber si una columna ya existe en la tabla."""
     cursor.execute(
         """
         SELECT 1
@@ -47,6 +48,7 @@ def _columna_existe(cursor, db_name: str, tabla: str, columna: str) -> bool:
 
 
 def _restriccion_existe(cursor, db_name: str, tabla: str, nombre: str) -> bool:
+    """Consulta `information_schema.TABLE_CONSTRAINTS` para saber si una FK/constraint ya existe."""
     cursor.execute(
         """
         SELECT 1
@@ -60,6 +62,7 @@ def _restriccion_existe(cursor, db_name: str, tabla: str, nombre: str) -> bool:
 
 
 def _indice_existe(cursor, db_name: str, tabla: str, indice: str) -> bool:
+    """Consulta `information_schema.STATISTICS` para saber si un índice único ya fue creado."""
     cursor.execute(
         """
         SELECT 1
@@ -73,7 +76,11 @@ def _indice_existe(cursor, db_name: str, tabla: str, indice: str) -> bool:
 
 
 def _debe_omitir_alter(cursor, db_name: str, sql: str) -> bool:
-    """Verifica en information_schema si un ALTER TABLE ADD ya fue aplicado."""
+    """
+    Verifica en `information_schema` si un `ALTER TABLE ... ADD` ya fue aplicado.
+    Esto es necesario porque MySQL 8 no soporta `ADD COLUMN IF NOT EXISTS` en todas sus variantes,
+    permitiendo reejecutar las migraciones en cada despliegue sin fallar por duplicados.
+    """
     if not db_name:
         return False
     m = _RE_ALTER_TABLE.match(sql)
@@ -110,6 +117,10 @@ def leer_sentencias(ruta: Path):
 
 
 def ejecutar_archivo(cursor, ruta: Path, db_name: str = None):
+    """
+    Lee todas las sentencias SQL de `ruta` y las ejecuta en orden, omitiendo
+    los `ALTER TABLE` que ya estén aplicados en `db_name`.
+    """
     sentencias = leer_sentencias(ruta)
     ejecutadas = 0
     for sql in sentencias:
@@ -117,6 +128,7 @@ def ejecutar_archivo(cursor, ruta: Path, db_name: str = None):
             continue
         try:
             cursor.execute(sql)
+            # Consumimos filas pendientes si la sentencia devolvió un resultset (evita `Unread result found`)
             if cursor.with_rows:
                 cursor.fetchall()
             ejecutadas += 1
@@ -128,6 +140,11 @@ def ejecutar_archivo(cursor, ruta: Path, db_name: str = None):
 
 
 def main():
+    """
+    Conecta al servidor MySQL configurado, aplica `schema.sql`, carga `seed_data.sql`
+    solo cuando la tabla `categorias` está vacía (salvo `--no-seed`) y ejecuta todas
+    las migraciones ordenadas alfabéticamente desde `database/migrations/`.
+    """
     cfg = Config.get_db_config()
     print(f"Conectando a {cfg['host']}:{cfg['port']}/{cfg['database']} ...")
     conn = mysql.connector.connect(**cfg)

@@ -5,7 +5,12 @@ Script para verificar el estado del usuario administrador
 from app.utils.db import get_connection
 
 def verificar_usuario_admin():
-    """Verifica el rol del usuario admin@beerhouse.com"""
+    """
+    Verifica en la base de datos que `admin@beerhouse.com` exista y tenga `id_rol = 2` (administrador).
+    Si tiene otro rol, lo corrige automáticamente y luego lista todos los usuarios con su rol.
+    """
+    # NOTA: Este script de diagnóstico no envuelve el cierre de `cursor` y `conn` en un bloque `try/finally`,
+    # y asume que `rol` nunca es `None` al acceder a `rol['nombre_rol']` (válido si la FK a `roles` está intacta).
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)
     

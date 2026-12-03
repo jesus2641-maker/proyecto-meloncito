@@ -21,6 +21,8 @@ def dividir_sentencias(sql_texto):
         lineas_limpias.append(linea)
 
     contenido = "\n".join(lineas_limpias)
+    # NOTA: A diferencia de scripts/init_db.py, aquí no se filtran CREATE DATABASE ni USE,
+    # por lo que si schema.sql contiene `USE beerhouse_db;` cambiará la BD activa a ese nombre.
     return [s.strip() for s in contenido.split(";") if s.strip()]
 
 

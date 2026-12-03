@@ -1,6 +1,8 @@
 -- ============================================
 -- Migración 05: Moneda y tasa de conversión en pagos
 -- Beer House
+-- Propósito: Guardar la tasa COP->USD usada en el momento exacto del cobro y
+--            el monto equivalente en dólares enviado a PayPal.
 -- ============================================
 
 USE beerhouse_db;

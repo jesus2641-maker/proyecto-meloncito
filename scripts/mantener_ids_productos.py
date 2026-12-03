@@ -6,12 +6,19 @@ Este script verifica y corrige cualquier inconsistencia en el sistema de IDs
 from app.utils.db import get_connection
 
 def verificar_y_corregir_ids():
-    """Verifica y corrige la integridad de IDs de productos"""
+    """
+    Verifica y corrige la secuencia de IDs en `productos` y detecta variantes huérfanas.
+
+    Returns:
+        bool: `True` si la verificación y sincronización terminaron sin errores, `False` si falló.
+    """
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)
     
     try:
         # 1. Verificar productos sin ID
+        # NOTA: En `schema.sql`, `id_producto` es `PRIMARY KEY AUTO_INCREMENT` (no admite NULL),
+        # por lo que este bloque actúa como respaldo preventivo ante importaciones manuales antiguas.
         cursor.execute('SELECT COUNT(*) as sin_id FROM productos WHERE id_producto IS NULL')
         result_null = cursor.fetchone()
         
@@ -41,6 +48,8 @@ def verificar_y_corregir_ids():
         cursor.execute('SELECT MAX(id_producto) as max_id FROM productos')
         max_id = cursor.fetchone()["max_id"] or 0
 
+        # MySQL no acepta placeholders `%s` para el valor de `AUTO_INCREMENT`; es seguro interpolar
+        # `max_id + 1` porque proviene de un entero devuelto por `MAX(id_producto)`.
         cursor.execute(f"ALTER TABLE productos AUTO_INCREMENT = {max_id + 1}")
         conn.commit()
         print(f"[OK] AUTO_INCREMENT sincronizado a {max_id + 1}")

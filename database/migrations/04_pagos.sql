@@ -1,6 +1,9 @@
 -- ============================================
 -- Migración 04: Tabla de pagos (PayPal)
 -- Beer House
+-- Propósito: Añadir soporte para transacciones electrónicas con PayPal Orders v2.
+-- Relación:  id_pedido -> pedidos(id_pedido) con ON DELETE RESTRICT para no
+--            permitir borrar pedidos que tengan intentos o capturas de pago.
 -- ============================================
 
 USE beerhouse_db;

@@ -1,6 +1,11 @@
--- ============================================
--- Beer House - Datos de prueba
--- ============================================
+-- ============================================================================
+-- Beer House — Datos semilla iniciales (Precios expresados en USD)
+-- Propósito: Poblar categorías, productos, relaciones muchos-a-muchos,
+--            usuarios de prueba por rol y variantes con inventario inicial.
+-- NOTA: Este archivo usa precios en USD (ej. 45.99), mientras que la tienda
+--       formatea montos en COP y existe database/seed_data_cop.sql con valores
+--       en pesos colombianos; scripts/init_db.py carga este archivo por defecto.
+-- ============================================================================
 
 USE beerhouse_db;
 
