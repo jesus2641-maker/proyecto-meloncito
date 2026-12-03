@@ -24,12 +24,19 @@ CLEANUP_HOURS = 24
 
 
 def _ahora_utc():
-    """Devuelve la fecha/hora UTC actual sin tzinfo para almacenar en columnas DATETIME."""
+    """
+    Devuelve la fecha/hora UTC actual sin `tzinfo` para almacenar en columnas `DATETIME` de MySQL.
+    """
+    # NOTA: Todas las lecturas y escrituras de este módulo comparan contra `_ahora_utc()` en Python,
+    # evitando mezclar la hora local del servidor MySQL con UTC.
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def _normalizar_clave(ip, email):
-    """Normaliza ip y email a las longitudes de la tabla `login_intentos`."""
+    """
+    Normaliza `ip` (máx. 45 caracteres para soportar IPv6) y `email` en minúsculas (máx. 150)
+    para coincidir exactamente con las columnas de la tabla `login_intentos`.
+    """
     ip_norm = str(ip or "").strip()[:45]
     email_norm = str(email or "").strip().lower()[:150]
     return ip_norm, email_norm
@@ -88,8 +95,8 @@ def check_login_attempt(ip, email):
             return False
 
         return True
-    except Exception:
-        logger.exception("Error al consultar intentos de login en BD para %s", email_norm)
+    except Exception as exc:
+        logger.warning("No se pudo consultar login_intentos para %s (continuando login): %s", email_norm, exc)
         return True
     finally:
         if cursor is not None:
@@ -166,13 +173,13 @@ def record_failed_attempt(ip, email):
             )
 
         conn.commit()
-    except Exception:
+    except Exception as exc:
         if conn is not None:
             try:
                 conn.rollback()
             except Exception:
                 pass
-        logger.exception("Error al registrar intento fallido de login para %s", email_norm)
+        logger.warning("No se pudo registrar intento fallido en login_intentos para %s: %s", email_norm, exc)
     finally:
         if cursor is not None:
             cursor.close()
@@ -199,13 +206,13 @@ def reset_login_attempts(ip, email):
             (ip_norm, email_norm),
         )
         conn.commit()
-    except Exception:
+    except Exception as exc:
         if conn is not None:
             try:
                 conn.rollback()
             except Exception:
                 pass
-        logger.exception("Error al reiniciar intentos de login para %s", email_norm)
+        logger.warning("No se pudo reiniciar login_intentos para %s: %s", email_norm, exc)
     finally:
         if cursor is not None:
             cursor.close()
@@ -252,8 +259,8 @@ def get_remaining_time(ip, email):
             remaining = BLOCK_TIME - elapsed
 
         return max(0, math.ceil(remaining))
-    except Exception:
-        logger.exception("Error al consultar tiempo restante de bloqueo para %s", email_norm)
+    except Exception as exc:
+        logger.warning("No se pudo consultar tiempo de bloqueo en login_intentos para %s: %s", email_norm, exc)
         return 0
     finally:
         if cursor is not None:

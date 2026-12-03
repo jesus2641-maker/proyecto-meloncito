@@ -33,10 +33,8 @@ from app.routes.edad import marcar_mayor_edad
 logger = logging.getLogger(__name__)
 
 # IDs de roles definidos en la base de datos
-# NOTA: Cada rol tiene permisos distintos en la aplicación:
-# - Cliente (1): navega el catálogo, gestiona su carrito, realiza pedidos y paga.
-# - Admin (2): control total (productos, categorías, ofertas, proveedores, compras, usuarios y reportes).
-# - Trabajador/Vendedor (4): gestiona pedidos asignados, consulta inventario/clientes y ve reportes básicos.
+# NOTA: Estas constantes duplican las de `app.utils.decoradores`; conviene importarlas de un solo lugar.
+# Permisos por rol: Cliente (1) compra, Admin (2) control total, Trabajador (4) operación de pedidos y stock.
 ID_ROL_CLIENTE = 1
 ID_ROL_ADMIN = 2
 ID_ROL_TRABAJADOR = 4
@@ -48,31 +46,25 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     """
-    Vista de inicio de sesión de usuarios (`/auth/login`).
+    Autentica usuarios y crea su sesión según el rol asignado.
 
-    - GET: muestra el formulario de acceso.
-    - POST: valida formato de correo, verifica bloqueo por intentos fallidos,
-      consulta el usuario en BD, verifica contraseña y estado activo, configura
-      la sesión permanente y redirige al panel correspondiente al rol.
-
-    Returns:
-        flask.Response | str: Redirección al panel de rol o HTML de login.
+    Parámetros Form (en POST): `email` (str) y `password` (str).
+    Retorna: Plantilla `auth/login.html` (GET o fallo) o redirección al panel del rol (POST exitoso).
     """
     if request.method == "POST":
-        # Extrae credenciales del formulario y la IP del cliente para control de intentos
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
+        # Gracias a ProxyFix en `create_app()`, `remote_addr` trae la IP real del cliente y no la del proxy de Render
         ip = request.remote_addr
 
-        # Valida formato básico del correo antes de consultar la BD
+        # Validamos formato antes de consultar BD para descartar entradas malformadas sin gastar conexiones
         if not validar_email(email):
             flash("Ingresa un correo electrónico válido", "danger")
             return render_template("auth/login.html")
 
-        # Verificar límite de intentos (protección contra ataques de fuerza bruta)
+        # Bloqueo temporal por par (IP, correo) para frenar ataques de fuerza bruta sobre una cuenta
         if not check_login_attempt(ip, email):
             remaining_time = get_remaining_time(ip, email)
-            # Formatea el tiempo restante de bloqueo en un texto legible
             if remaining_time < 60:
                 tiempo_texto = "menos de 1 minuto"
             else:
@@ -81,7 +73,6 @@ def login():
             flash(f"Demasiados intentos. Intenta de nuevo en {tiempo_texto}.", "danger")
             return render_template("auth/login.html")
 
-        # Busca el usuario por correo manejando posibles errores de conexión a la BD
         try:
             usuario = Usuario.obtener_por_email(email)
         except Exception as e:
@@ -89,14 +80,14 @@ def login():
             flash("Error de conexión al servidor. Intenta de nuevo más tarde.", "danger")
             return render_template("auth/login.html")
 
-        # Verifica existencia del usuario y coincidencia del hash de contraseña
+        # Mensaje único ("Correo o contraseña incorrectos") para no revelar si el correo existe (evita enumeración)
         if usuario and check_password_hash(usuario["password_hash"], password):
-            # Impide el acceso si la cuenta fue desactivada por un administrador
+            # Las cuentas inactivas no se borran por historial de pedidos, pero se les bloquea el ingreso aquí
             if not usuario.get("activo"):
                 flash("Tu cuenta está desactivada. Contacta al administrador.", "danger")
                 return render_template("auth/login.html")
 
-            # Login exitoso: limpiar sesión previa (evita session fixation), reiniciar intentos y configurar sesión permanente
+            # Se limpia `session` antes de asignar datos para prevenir ataques de fijación de sesión (Session Fixation)
             session.clear()
             session.permanent = True
             session["id_usuario"] = usuario["id_usuario"]
@@ -105,7 +96,7 @@ def login():
             reset_login_attempts(ip, email)
             flash("Sesión iniciada correctamente", "success")
 
-            # Redirigir al usuario según su rol en el sistema
+            # Cada rol aterriza directamente en su espacio de trabajo principal
             if usuario["id_rol"] == ID_ROL_ADMIN:
                 return redirect(url_for("admin.dashboard"))
             elif usuario["id_rol"] == ID_ROL_TRABAJADOR:
@@ -113,7 +104,6 @@ def login():
             else:  # Cliente
                 return redirect(url_for("productos.catalogo"))
 
-        # Login fallido: registrar intento fallido para el par (IP, email)
         record_failed_attempt(ip, email)
         flash("Correo o contraseña incorrectos", "danger")
 
@@ -122,18 +112,10 @@ def login():
 
 def validar_nombre_apellido(valor, campo="nombre"):
     """
-    Valida nombre o apellido según las reglas del formulario de registro:
-    - Obligatorio (no vacío)
-    - Mínimo 2 y máximo 50 caracteres
-    - Sin espacios al inicio o al final
-    - Solo letras y espacios intermedios (según `NOMBRE_REGEX`)
+    Verifica longitud (2-50), ausencia de espacios extremos y que solo contenga letras/espacios.
 
-    Args:
-        valor (str): Texto ingresado por el usuario.
-        campo (str): Nombre del campo ("nombre" o "apellido") para personalizar mensajes.
-
-    Returns:
-        tuple[bool, str | None]: `(True, None)` si es válido, o `(False, mensaje_error)`.
+    Parámetros: `valor` (str) texto a revisar; `campo` (str) `"nombre"` o `"apellido"`.
+    Retorna: Tupla `(es_valido: bool, mensaje_error: str | None)`.
     """
     etiqueta = "El nombre" if campo == "nombre" else "El apellido"
     if not valor or not valor.strip():
@@ -152,22 +134,16 @@ def validar_nombre_apellido(valor, campo="nombre"):
 @auth_bp.route("/registro", methods=["GET", "POST"])
 def registro():
     """
-    Vista de registro de nuevos clientes (`/auth/registro`).
+    Registra una nueva cuenta de cliente validando mayoría de edad (18+) y contraseña segura.
 
-    - GET: muestra el formulario con la fecha máxima permitida (18 años atrás).
-    - POST: valida todos los campos (nombre, apellido, teléfono opcional, correo,
-      fecha de nacimiento >= 18 años y contraseña), verifica unicidad del correo,
-      persiste el usuario con contraseña hasheada, envía correo de bienvenida y
-      marca la cookie de mayoría de edad antes de redirigir al login.
-
-    Returns:
-        flask.Response | str: Redirección al login o formulario con errores.
+    Parámetros Form (en POST): `nombre`, `apellido`, `email`, `password`, `telefono` (opcional) y `fecha_nacimiento`.
+    Retorna: Plantilla `auth/registro.html` (GET o con errores) o redirección a `auth.login` con cookie 18+.
     """
-    # Fecha de nacimiento más reciente permitida (hoy menos 18 años) para el input date
+    # Calcula hoy menos 18 años para limitar el selector `<input type="date">` también en el frontend
     fecha_max = fecha_maxima_nacimiento()
 
     if request.method == "POST":
-        # Captura de campos del formulario (sin hacer strip a nombre/apellido aún para detectar espacios laterales)
+        # No aplicamos `.strip()` aún a nombre/apellido para detectar y avisar si escribieron espacios al inicio/final
         nombre_raw = request.form.get("nombre", "")
         apellido_raw = request.form.get("apellido", "")
         email = request.form.get("email", "").strip()
@@ -175,20 +151,17 @@ def registro():
         telefono_raw = request.form.get("telefono", "").strip()
         fecha_nacimiento_texto = request.form.get("fecha_nacimiento", "")
 
-        # Diccionario para acumular mensajes de error por nombre de campo
+        # Acumulamos todos los errores juntos para mostrarlos de una sola vez sin hacer reintentar campo por campo
         errores = {}
 
-        # Validación de nombre (mínimo 2, máximo 50, sin espacios al inicio o final)
         valido_nombre, msg_nombre = validar_nombre_apellido(nombre_raw, "nombre")
         if not valido_nombre:
             errores["nombre"] = msg_nombre
 
-        # Validación de apellido (mínimo 2, máximo 50, sin espacios al inicio o final)
         valido_apellido, msg_apellido = validar_nombre_apellido(apellido_raw, "apellido")
         if not valido_apellido:
             errores["apellido"] = msg_apellido
 
-        # Validación de teléfono celular colombiano (10 dígitos iniciando con 3) si fue proporcionado
         if telefono_raw:
             valido_tel, msg_tel, tel_normalizado = validar_telefono_colombiano(telefono_raw)
             if not valido_tel:
@@ -198,23 +171,20 @@ def registro():
         else:
             telefono = None
 
-        # Validación de correo electrónico obligatorio y con formato válido
         if not email:
             errores["email"] = "El correo electrónico es obligatorio"
         elif not validar_email(email):
             errores["email"] = "Ingresa un correo electrónico válido (ej. usuario@dominio.com)"
 
-        # Verificación de mayoría de edad (18+) a partir de la fecha de nacimiento
+        # Validación obligatoria en backend por ley colombiana (no basta con el atributo `max` del HTML)
         fecha_valida, mensaje_fecha, fecha_nacimiento = validar_fecha_nacimiento(fecha_nacimiento_texto)
         if not fecha_valida:
             errores["fecha_nacimiento"] = mensaje_fecha
 
-        # Validación de fortaleza de la contraseña
         password_valida, mensaje_password = validar_password(password)
         if not password_valida:
             errores["password"] = mensaje_password
 
-        # Si hay errores de validación, retornar el formulario conservando datos y errores por campo
         if errores:
             return render_template(
                 "auth/registro.html",
@@ -227,7 +197,6 @@ def registro():
         nombre = nombre_raw.strip()
         apellido = apellido_raw.strip()
 
-        # Verifica unicidad del correo y crea el registro en base de datos
         try:
             if Usuario.obtener_por_email(email):
                 errores["email"] = "Ese correo ya está registrado"
@@ -239,11 +208,11 @@ def registro():
                     errores=errores
                 )
 
-            # Genera hash seguro de la contraseña antes de almacenarla
+            # Nunca guardamos contraseñas en texto plano; Werkzeug aplica PBKDF2/scrypt con sal aleatoria
             password_hash = generate_password_hash(password)
             Usuario.crear(nombre, apellido, email, password_hash, telefono, fecha_nacimiento=fecha_nacimiento)
         except Exception as err:
-            # Manejo diferenciado de errores de duplicidad, conexión o fallos generales de BD
+            # Captura condición de carrera (código 1062 Duplicate entry) si dos registros usan el mismo email a la vez
             logger.exception("Error al registrar usuario: %s", err)
             err_str = str(err).lower()
             if "duplicate" in err_str or "1062" in err_str:
@@ -260,27 +229,27 @@ def registro():
                 errores=errores
             )
 
-        # Enviar correo de bienvenida (no debe fallar el registro si falla el envío SMTP)
+        # El fallo del servidor de correo no debe revertir una cuenta que ya quedó creada en MySQL
         try:
             send_welcome_email(email, nombre)
         except Exception:
             logger.exception("Error al enviar correo de bienvenida")
 
         flash("Cuenta creada, ya puedes iniciar sesión", "success")
-        # Ya declaró su fecha de nacimiento: se establece cookie para no volver a preguntar la edad
+        # Como ya comprobó ser mayor de 18 con su fecha de nacimiento, marcamos la cookie para no pedirla otra vez
         return marcar_mayor_edad(redirect(url_for("auth.login")))
 
     return render_template("auth/registro.html", min_password=MIN_PASSWORD_LENGTH, fecha_max=fecha_max)
 
 
+# TODO: Cambiar `/logout` a método `POST` con token CSRF para impedir cierres de sesión forzados desde enlaces externos o etiquetas `<img>`.
 @auth_bp.route("/logout")
 def logout():
     """
-    Cierra la sesión actual del usuario limpiando todos los datos de `session`
-    y redirige al formulario de inicio de sesión.
+    Cierra la sesión activa del usuario borrando sus datos de sesión.
 
-    Returns:
-        flask.Response: Redirección a `auth.login`.
+    Parámetros: Ninguno.
+    Retorna: Redirección al formulario `auth.login`.
     """
     session.clear()
     return redirect(url_for("auth.login"))
