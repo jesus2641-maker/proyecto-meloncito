@@ -23,6 +23,7 @@ __pycache__/
 .vscode/
 
 # Docker (no incluirse a sí mismo)
+# NOTA: El archivo real está en docker/Dockerfile, no en la raíz.
 Dockerfile
 docker-compose.yml
 .dockerignore

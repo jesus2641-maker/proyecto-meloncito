@@ -26,7 +26,7 @@ def resolver_paypal_mode(modo=None):
     Retorna:
         str: 'live' solo si se indicó explícitamente, o 'sandbox' para pruebas.
     """
-    valor = modo if modo is not None else os.getenv("PAYPAL_MODE", "sandbox")
+    valor = modo if modo is not None else os.environ.get("PAYPAL_MODE", "sandbox")
     return "live" if str(valor or "").strip().lower() == "live" else "sandbox"
 
 
@@ -41,7 +41,7 @@ def resolver_paypal_api_base(modo=None, api_base=None):
     Retorna:
         str: URL base de PayPal (sin barra final).
     """
-    override = api_base if api_base is not None else os.getenv("PAYPAL_API_BASE", "")
+    override = api_base if api_base is not None else os.environ.get("PAYPAL_API_BASE", "")
     if override and str(override).strip():
         return str(override).strip().rstrip("/")
     modo_efectivo = resolver_paypal_mode(modo)
@@ -63,15 +63,15 @@ def resolver_db_config():
     def env(*nombres, default=""):
         """Busca la primera variable de entorno que tenga valor."""
         for n in nombres:
-            v = os.getenv(n)
+            v = os.environ.get(n)
             if v not in (None, ""):
                 return v
         return default
 
     # NOTA: Algunos servicios en la nube (como Railway o Render) entregan todo en una sola URL.
     # Si no se definieron variables DB_* directas pero sí DATABASE_URL, la desarmamos aquí.
-    if not os.getenv("DB_HOST"):
-        url = os.getenv("DATABASE_URL") or os.getenv("MYSQL_URL")
+    if not os.environ.get("DB_HOST"):
+        url = os.environ.get("DATABASE_URL") or os.environ.get("MYSQL_URL")
         if url and url.startswith(("mysql://", "mysql+mysqlconnector://", "mysql+pymysql://")):
             p = urlparse(url)
             return {
@@ -107,7 +107,7 @@ def _resolver_entero(nombre_env, default):
     Retorna:
         int: Número entero positivo.
     """
-    valor = os.getenv(nombre_env, str(default))
+    valor = os.environ.get(nombre_env, str(default))
     try:
         num = int(str(valor).strip())
         return num if num > 0 else default
@@ -115,30 +115,49 @@ def _resolver_entero(nombre_env, default):
         return default
 
 
+def _obtener_secret_key():
+    """
+    Obtiene SECRET_KEY obligatoriamente desde os.environ['SECRET_KEY'],
+    sin valor por defecto ni generación aleatoria, fallando con mensaje claro si falta.
+    """
+    try:
+        clave = os.environ["SECRET_KEY"].strip()
+    except KeyError as exc:
+        raise RuntimeError(
+            "La variable de entorno obligatoria 'SECRET_KEY' no está definida. "
+            "Configúrala en tu archivo .env (desarrollo) o en el panel Environment de Render (producción)."
+        ) from exc
+    if not clave:
+        raise RuntimeError(
+            "La variable de entorno 'SECRET_KEY' está vacía. "
+            "Define una clave secreta segura en .env o en el panel Environment de Render."
+        )
+    return clave
+
+
 class Config:
     """Clase de configuración principal de la aplicación Flask."""
 
-    # Clave secreta para sesiones y CSRF (sin credenciales fijas en el código)
-    SECRET_KEY = os.getenv("SECRET_KEY")
-    if not SECRET_KEY:
-        if os.getenv("RENDER") or (os.getenv("BASE_URL") or "").strip().startswith("https://"):
-            raise RuntimeError("Falta la variable SECRET_KEY en producción. Defínela en el panel Environment de Render.")
-        SECRET_KEY = os.urandom(32).hex()
-        logger.warning("SECRET_KEY no está definida en el entorno; se generó una clave efímera temporal.")
+    # Entorno de ejecución ('production' activa cookies seguras HTTPS)
+    APP_ENV = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "development").strip().lower()
+    IS_PRODUCTION = APP_ENV == "production"
+
+    # Clave secreta obligatoria para sesiones y CSRF (nunca aleatoria al importar)
+    SECRET_KEY = _obtener_secret_key()
 
     # URL base de la aplicación (en local: http://localhost:5000, en Render: https://tu-app.onrender.com)
-    BASE_URL = (os.getenv("BASE_URL") or "http://localhost:5000").strip().rstrip("/")
+    BASE_URL = (os.environ.get("BASE_URL") or "http://localhost:5000").strip().rstrip("/")
 
     # Flask-WTF CSRF Configuration
     WTF_CSRF_ENABLED = True
     WTF_CSRF_TIME_LIMIT = None
     WTF_CSRF_SSL_STRICT = False
-    TEMPLATES_AUTO_RELOAD = True
+    TEMPLATES_AUTO_RELOAD = not IS_PRODUCTION
 
     # Session Configuration
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
-    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "").lower() in ("1", "true") or BASE_URL.startswith("https://")
+    SESSION_COOKIE_SECURE = IS_PRODUCTION
     PERMANENT_SESSION_LIFETIME = timedelta(hours=2)
 
     # Database Configuration (TiDB Cloud / MySQL)
@@ -148,7 +167,7 @@ class Config:
     DB_USER = _DB["user"]
     DB_PASSWORD = _DB["password"]
     DB_NAME = _DB["database"]
-    DB_SSL_CA = (os.getenv("DB_SSL_CA") or "").strip() or None
+    DB_SSL_CA = (os.environ.get("DB_SSL_CA") or "").strip() or None
 
     # Alias por compatibilidad interna
     DATABASE_HOST = DB_HOST
@@ -158,26 +177,26 @@ class Config:
     DATABASE_NAME = DB_NAME
 
     # Cloudinary Configuration
-    CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME")
-    CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY")
-    CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET")
+    CLOUDINARY_CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME")
+    CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY")
+    CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET")
 
     # Brevo Configuration
-    BREVO_API_KEY = os.getenv("BREVO_API_KEY")
-    BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL")
-    BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME")
+    BREVO_API_KEY = os.environ.get("BREVO_API_KEY")
+    BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL")
+    BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME")
 
     # PayPal Configuration (Sandbox / Live)
-    PAYPAL_CLIENT_ID = (os.getenv("PAYPAL_CLIENT_ID") or "").strip()
-    PAYPAL_SECRET = (os.getenv("PAYPAL_SECRET") or os.getenv("PAYPAL_CLIENT_SECRET") or "").strip()
+    PAYPAL_CLIENT_ID = (os.environ.get("PAYPAL_CLIENT_ID") or "").strip()
+    PAYPAL_SECRET = (os.environ.get("PAYPAL_SECRET") or os.environ.get("PAYPAL_CLIENT_SECRET") or "").strip()
     PAYPAL_CLIENT_SECRET = PAYPAL_SECRET
     PAYPAL_MODE = resolver_paypal_mode()
-    PAYPAL_CURRENCY = (os.getenv("PAYPAL_CURRENCY", "USD") or "USD").strip().upper() or "USD"
+    PAYPAL_CURRENCY = (os.environ.get("PAYPAL_CURRENCY", "USD") or "USD").strip().upper() or "USD"
     PAYPAL_API_BASE = resolver_paypal_api_base(PAYPAL_MODE)
     PAGO_EXPIRA_MINUTOS = _resolver_entero("PAGO_EXPIRA_MINUTOS", 30)
 
     # Tasa de conversión: pesos colombianos (COP) por 1 dólar (USD)
-    TASA_COP_USD = float(os.getenv("TASA_COP_USD", "0") or "0")
+    TASA_COP_USD = float(os.environ.get("TASA_COP_USD", "0") or "0")
 
     @staticmethod
     def get_db_config():
@@ -197,12 +216,12 @@ class Config:
             "ssl_disabled": False,
         }
 
-        ssl_ca = (os.getenv("DB_SSL_CA") or "").strip()
+        ssl_ca = (os.environ.get("DB_SSL_CA") or "").strip()
         if ssl_ca:
             cfg["ssl_ca"] = ssl_ca
             cfg["ssl_verify_cert"] = True
 
-        if os.getenv("DB_SSL_DISABLED", os.getenv("DATABASE_SSL_DISABLED", "")).lower() in ("1", "true"):
+        if os.environ.get("DB_SSL_DISABLED", os.environ.get("DATABASE_SSL_DISABLED", "")).lower() in ("1", "true"):
             cfg["ssl_disabled"] = True
 
         return cfg

@@ -1,3 +1,4 @@
+# Archivos y carpetas excluidos al desplegar en Vercel (entorno serverless)
 .env
 .venv
 venv

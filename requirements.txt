@@ -1,8 +1,11 @@
-Flask==3.0.3
-Flask-WTF==1.2.1
-mysql-connector-python==8.4.0
-python-dotenv==1.0.1
-cloudinary==1.46.2
-sib-api-v3-sdk==7.6.0
-requests>=2.31.0
-gunicorn==23.0.0
+# Dependencias principales de producción y desarrollo para Beer House
+# Versiones fijas (==) para garantizar compatibilidad en local, Docker y Render
+
+Flask==3.0.3                    # Framework web principal (rutas, sesiones, Jinja2)
+Flask-WTF==1.2.1                # Protección global contra ataques CSRF en formularios y AJAX
+mysql-connector-python==8.4.0   # Conector oficial de MySQL / TiDB Cloud con soporte de pool y SSL
+python-dotenv==1.0.1            # Carga variables de entorno desde el archivo .env en local
+cloudinary==1.46.2              # SDK para subir y eliminar imágenes de productos y categorías en la nube
+sib-api-v3-sdk==7.6.0           # SDK de Brevo (Sendinblue) para correos de bienvenida y pedidos
+requests==2.32.3                # Cliente HTTP auxiliar requerido por integraciones externas
+gunicorn==23.0.0                # Servidor WSGI de producción utilizado en Render y Docker
