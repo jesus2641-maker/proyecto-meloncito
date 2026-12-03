@@ -70,6 +70,8 @@ class Carrito:
         try:
             cursor = conn.cursor(dictionary=True)
             # Consulta principal: ítems del carrito con su variante y producto (sin JOIN a ofertas)
+            # NOTA: Esta consulta no incluye `v.stock` ni `p.activo`, por lo que `validar_stock_carrito`
+            # debe consultar cada variante y producto por separado al momento del checkout.
             cursor.execute("""
                 SELECT ci.id_item, ci.cantidad, v.id_variante, v.presentacion,
                        v.precio, p.nombre_producto, p.id_producto
@@ -80,15 +82,18 @@ class Carrito:
             """, (id_carrito,))
             items = cursor.fetchall()
 
+            # Si el carrito está vacío, retornamos de inmediato para no lanzar una consulta `IN ()` inválida
             if not items:
                 return []
 
+            # Extraemos IDs únicos de variantes y productos para armar los placeholders `%s` dinámicos
             variante_ids = list({item["id_variante"] for item in items})
             producto_ids = list({item["id_producto"] for item in items})
             ph_variantes = ", ".join(["%s"] * len(variante_ids))
             ph_productos = ", ".join(["%s"] * len(producto_ids))
 
-            # Segunda consulta: ofertas vigentes para las variantes o productos del carrito
+            # Segunda consulta: ofertas vigentes para las variantes o productos del carrito.
+            # Se ordena poniendo primero las ofertas específicas de variante antes que las generales del producto.
             cursor.execute(f"""
                 SELECT o.id_oferta, o.id_variante, o.id_producto,
                        o.precio_oferta, o.descuento_porcentaje,
@@ -105,7 +110,7 @@ class Carrito:
             """, tuple(variante_ids + producto_ids))
             ofertas = cursor.fetchall()
 
-            # Priorizar oferta de variante sobre oferta de producto; dentro de cada grupo gana la primera
+            # Priorizar oferta de variante sobre oferta de producto; `setdefault` conserva solo la más reciente
             ofertas_por_variante = {}
             ofertas_por_producto = {}
             for oferta in ofertas:
@@ -114,6 +119,7 @@ class Carrito:
                 else:
                     ofertas_por_producto.setdefault(oferta["id_producto"], oferta)
 
+            # Adjuntamos a cada ítem del carrito los datos de la mejor oferta encontrada (o None si no tiene)
             for item in items:
                 oferta = (
                     ofertas_por_variante.get(item["id_variante"])
@@ -337,6 +343,8 @@ class CarritoItem:
         Args:
             id_carrito (int): ID del carrito a limpiar.
         """
+        # NOTA: Este método realiza exactamente el mismo DELETE que `Carrito.vaciar(id_carrito)`;
+        # se mantiene por compatibilidad con llamadas existentes desde rutas o pruebas.
         conn = get_connection()
         cursor = None
         try:

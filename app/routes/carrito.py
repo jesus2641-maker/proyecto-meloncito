@@ -48,15 +48,10 @@ carrito_bp = Blueprint("carrito", __name__, url_prefix="/carrito")
 
 def _redirigir_si_stock_invalido(items):
     """
-    Función auxiliar para validar stock de todos los ítems del carrito y redirigir
-    si existe algún problema de disponibilidad.
+    Comprueba que todos los ítems del carrito sigan teniendo stock suficiente antes de confirmar compra.
 
-    Args:
-        items (list[dict]): Lista de ítems del carrito a validar.
-
-    Returns:
-        flask.Response | None: Redirección a `carrito.ver_carrito` si hay errores
-            de stock, o `None` si todos los ítems son válidos.
+    Parámetros: `items` (list[dict]) lista de líneas actuales del carrito.
+    Retorna: Redirección a `carrito.ver_carrito` con alertas flash si falta stock, o `None` si todo es válido.
     """
     errores = validar_stock_carrito(items)
     if errores:
@@ -71,17 +66,14 @@ def _redirigir_si_stock_invalido(items):
 @requiere_login(mensaje="Inicia sesión para ver tu carrito")
 def ver_carrito():
     """
-    Muestra el contenido actual del carrito del usuario autenticado.
+    Muestra los productos acumulados en el carrito del usuario y su subtotal actualizado.
 
-    Calcula el total considerando el precio promocional (`precio_oferta`) cuando
-    esté vigente, o el precio regular en caso contrario.
-
-    Returns:
-        str: Plantilla HTML `carrito/ver.html` renderizada.
+    Parámetros: Ninguno (usa `session["id_usuario"]`).
+    Retorna: Plantilla `carrito/ver.html` con `items` y `total`.
     """
     carrito = Carrito.obtener_o_crear(session["id_usuario"])
     items = Carrito.obtener_items(carrito["id_carrito"])
-    # Prioriza precio_oferta si existe una promoción activa sobre la variante
+    # Si una variante tiene promoción vigente (`precio_oferta`), se aplica automáticamente al total del carrito
     total = sum((item["precio_oferta"] if item.get("precio_oferta") is not None else item["precio"]) * item["cantidad"] for item in items)
 
     return render_template("carrito/ver.html", items=items, total=total)
@@ -91,22 +83,17 @@ def ver_carrito():
 @requiere_login(mensaje="Inicia sesión para agregar productos al carrito")
 def agregar():
     """
-    Agrega una variante de producto al carrito del usuario autenticado.
+    Agrega unidades de una presentación al carrito validando producto activo y stock disponible.
 
-    Soporta tanto peticiones tradicionales de formulario (`application/x-www-form-urlencoded`)
-    como peticiones asíncronas AJAX/fetch con JSON (`application/json`), devolviendo
-    respuestas JSON o redirecciones con mensajes flash según el caso.
-
-    Returns:
-        flask.Response | tuple[flask.Response, int]: Respuesta JSON (AJAX) o
-            redirección HTTP (formulario estándar).
+    Parámetros Form o Body JSON (en POST): `id_variante` (int) y `cantidad` (int, por defecto 1).
+    Retorna: JSON (200/400/404) cuando la petición es AJAX/fetch, o redirección con `flash` si es `<form>`.
     """
+    # Si un usuario no autenticado fue enviado a login al intentar agregar, tras loguearse podría volver por GET
     if request.method == "GET":
         return redirect(url_for("productos.catalogo"))
 
-    # Detecta si el cliente espera una respuesta JSON (AJAX / Fetch API)
-    # NOTA: Esta ruta responde diferente si la petición viene por fetch/AJAX (devuelve JSON)
-    # o por un <form> HTML tradicional (redirige con mensaje flash).
+    # Responde JSON en llamadas fetch/AJAX para actualizar el icono del carrito sin recargar toda la página,
+    # pero mantiene soporte de redirección HTML para formularios clásicos o si falla JavaScript (progressive enhancement).
     is_ajax = (
         request.is_json
         or request.headers.get("X-Requested-With") == "XMLHttpRequest"
@@ -114,12 +101,12 @@ def agregar():
         or "application/json" in request.headers.get("Accept", "")
     )
 
-    # Extrae id_variante y cantidad desde JSON o desde formulario HTML
     if request.is_json:
         data = request.get_json(silent=True) or {}
         id_variante = data.get("id_variante")
         cantidad = data.get("cantidad", 1)
         try:
+            # NOTA: En Python `bool` hereda de `int` (`int(True) == 1`); a diferencia de `api.py`, aquí no se filtra `isinstance(..., bool)`.
             id_variante = int(id_variante) if id_variante is not None else None
             cantidad = int(cantidad) if cantidad is not None else 1
         except (ValueError, TypeError):
@@ -129,14 +116,12 @@ def agregar():
         id_variante = request.form.get("id_variante", type=int)
         cantidad = request.form.get("cantidad", default=1, type=int)
 
-    # Valida que los parámetros básicos sean enteros positivos válidos
     if not id_variante or cantidad <= 0:
         if is_ajax:
             return jsonify({"error": "Datos de producto inválidos", "success": False}), 400
         flash("Datos de producto inválidos", "danger")
         return redirect(url_for("productos.catalogo"))
 
-    # Verifica que la variante exista en la base de datos
     variante = VarianteProducto.obtener_por_id(id_variante)
     if not variante:
         if is_ajax:
@@ -144,7 +129,7 @@ def agregar():
         flash("La variante del producto no existe", "danger")
         return redirect(url_for("productos.catalogo"))
 
-    # Obtiene el producto padre y verifica que esté activo
+    # Se comprueba también `producto["activo"]` para impedir comprar por ID variantes de productos ocultos
     producto = Producto.obtener_por_id(variante["id_producto"])
     url_producto = url_for("productos.detalle", producto_id=variante["id_producto"])
 
@@ -154,7 +139,6 @@ def agregar():
         flash("Este producto no está disponible", "warning")
         return redirect(url_for("productos.catalogo"))
 
-    # Verifica que haya stock disponible (> 0)
     stock_actual = int(variante.get("stock") or 0)
     if stock_actual <= 0:
         mensaje_error = f"El producto '{producto['nombre_producto']}' ({variante['presentacion']}) no está disponible por falta de stock."
@@ -168,7 +152,7 @@ def agregar():
         flash(mensaje_error, "warning")
         return redirect(url_producto)
 
-    # Verifica que la suma de lo que ya está en el carrito + lo solicitado no supere el stock
+    # Sumamos lo que ya tenía en el carrito más lo nuevo para que no supere el stock agregando de 1 en 1
     carrito = Carrito.obtener_o_crear(session["id_usuario"])
     cantidad_en_carrito = CarritoItem.obtener_cantidad(carrito["id_carrito"], id_variante)
     cantidad_total = cantidad_en_carrito + cantidad
@@ -196,7 +180,6 @@ def agregar():
         flash(mensaje, "warning")
         return redirect(url_producto)
 
-    # Inserta o suma la cantidad en el carrito
     CarritoItem.agregar(carrito["id_carrito"], id_variante, cantidad)
 
     if is_ajax:
@@ -213,16 +196,16 @@ def agregar():
 @requiere_login()
 def eliminar():
     """
-    Elimina un ítem específico del carrito verificando que pertenezca al usuario.
+    Quita una línea de producto del carrito del cliente autenticado.
 
-    Returns:
-        flask.Response: Redirección a `carrito.ver_carrito`.
+    Parámetros Form: `id_item` (int).
+    Retorna: Redirección a `carrito.ver_carrito`.
     """
     id_item = request.form.get("id_item", type=int)
     if id_item:
         carrito = Carrito.obtener_o_crear(session["id_usuario"])
         item = CarritoItem.obtener_por_id(id_item)
-        # Valida propiedad del ítem antes de eliminarlo
+        # Se verifica que el ítem pertenezca al carrito del usuario actual para evitar borrado ajeno (anti-IDOR)
         if not item or item["id_carrito"] != carrito["id_carrito"]:
             flash("Item no encontrado en tu carrito", "danger")
             return redirect(url_for("carrito.ver_carrito"))
@@ -236,17 +219,16 @@ def eliminar():
 @requiere_login()
 def actualizar():
     """
-    Actualiza la cantidad de un item en el carrito con validación de stock y propiedad.
+    Cambia la cantidad de un ítem ya presente en el carrito verificando el stock disponible.
 
-    Returns:
-        flask.Response: Redirección a `carrito.ver_carrito` con mensaje de resultado.
+    Parámetros Form: `id_item` (int) y `cantidad` (int > 0).
+    Retorna: Redirección a `carrito.ver_carrito` con notificación flash.
     """
     id_item = request.form.get("id_item", type=int)
     nueva_cantidad = request.form.get("cantidad", type=int)
 
     logger.debug("Actualizar cantidad de carrito: id_item=%s, nueva_cantidad=%s", id_item, nueva_cantidad)
 
-    # Verifica presencia y validez numérica de los datos recibidos
     if not id_item or nueva_cantidad is None:
         logger.warning("Datos inválidos al actualizar carrito")
         flash("Datos inválidos", "danger")
@@ -257,7 +239,7 @@ def actualizar():
         flash("La cantidad debe ser mayor a 0", "danger")
         return redirect(url_for("carrito.ver_carrito"))
 
-    # Obtener el item actual y verificar que pertenezca al carrito del usuario
+    # Validar pertenencia del ítem al carrito del usuario en sesión
     carrito = Carrito.obtener_o_crear(session["id_usuario"])
     item = CarritoItem.obtener_por_id(id_item)
     if not item or item["id_carrito"] != carrito["id_carrito"]:
@@ -265,7 +247,8 @@ def actualizar():
         flash("Item no encontrado", "danger")
         return redirect(url_for("carrito.ver_carrito"))
 
-    # Verificar stock disponible en la variante asociada
+    # NOTA: A diferencia de `agregar()`, aquí no se consulta `Producto.obtener_por_id` para verificar `activo`,
+    # por lo que un cliente podría aumentar unidades de un producto que fue desactivado mientras estaba en su carrito.
     variante = VarianteProducto.obtener_por_id(item["id_variante"])
     if not variante:
         logger.warning("Variante de producto no disponible: id_variante=%s", item["id_variante"])
@@ -283,7 +266,6 @@ def actualizar():
         flash(f"Solo hay {disponibles} unidad(es) disponible(s)", "warning")
         return redirect(url_for("carrito.ver_carrito"))
 
-    # Actualizar cantidad en base de datos
     logger.debug("Actualizando cantidad de item %s a %s", id_item, nueva_cantidad)
     CarritoItem.actualizar_cantidad(id_item, nueva_cantidad, id_carrito=carrito["id_carrito"])
     flash("Cantidad actualizada", "success")
@@ -294,37 +276,30 @@ def actualizar():
 @requiere_login(mensaje="Inicia sesión para completar tu compra")
 def checkout():
     """
-    Gestiona el proceso completo de finalización de compra (checkout).
+    Procesa el cierre de la compra: valida dirección, medio de pago y crea el pedido en transacción atómica.
 
-    - GET: muestra el resumen del carrito, direcciones guardadas, métodos de
-      pago permitidos (`Efectivo contra entrega` y `PayPal`), y advertencias de stock.
-    - POST: valida stock, dirección (nueva o existente), método de pago (nuevo o
-      existente), crea la dirección/método si son nuevos, ejecuta
-      `Pedido.crear_con_transaccion` (transacción atómica que descuenta stock y
-      vacía el carrito) y redirige al flujo de PayPal o a la confirmación directa.
-
-    Returns:
-        flask.Response | str: Redirección o plantilla HTML `carrito/checkout.html`.
+    Parámetros Form (en POST):
+      - Dirección: `opcion_direccion`, `id_direccion` o campos de dirección nueva (`linea_direccion`, `ciudad`, etc.).
+      - Pago: `opcion_pago`, `id_metodo_pago` o `tipo_pago` / `detalle_pago`.
+    Retorna: Plantilla `carrito/checkout.html` (GET o error), redirección a PayPal o a `carrito.confirmacion`.
     """
     id_usuario = session["id_usuario"]
     carrito = Carrito.obtener_o_crear(id_usuario)
     items = Carrito.obtener_items(carrito["id_carrito"])
 
-    # No permite acceder al checkout con el carrito vacío
     if not items:
         flash("Tu carrito está vacío. Agrega productos antes de continuar.", "warning")
         return redirect(url_for("carrito.ver_carrito"))
 
-    # Calcula el total del pedido considerando precios de oferta vigentes
     total = sum((item["precio_oferta"] if item.get("precio_oferta") is not None else item["precio"]) * item["cantidad"] for item in items)
 
     if request.method == "POST":
-        # Revalida el stock antes de procesar cualquier dato del formulario
+        # Primera barrera de stock antes de validar formularios (la definitiva ocurre dentro de la transacción SQL)
         respuesta_stock = _redirigir_si_stock_invalido(items)
         if respuesta_stock:
             return respuesta_stock
 
-        # 1. Validar Dirección (antes de insertar en BD para evitar registros huérfanos si falla el pago)
+        # 1. Validamos primero dirección y pago en memoria ANTES de hacer INSERT, para no crear direcciones/pagos huérfanos si el otro falla
         opcion_direccion = request.form.get("opcion_direccion")  # 'guardada' o 'nueva'
         id_direccion = request.form.get("id_direccion", type=int)
         crear_nueva_direccion = opcion_direccion == "nueva" or not id_direccion
@@ -346,16 +321,17 @@ def checkout():
             if not dir_ok:
                 flash(dir_err, "danger")
                 direcciones = Direccion.listar_por_usuario(id_usuario)
+                # NOTA: Aquí se usa la tupla literal `("Efectivo contra entrega", "PayPal")` en vez de la constante `TIPOS_PAGO_CHECKOUT` usada más abajo.
                 metodos_pago = [mp for mp in MetodoPago.listar_por_usuario(id_usuario) if mp.get("tipo") in ("Efectivo contra entrega", "PayPal")]
                 return render_template("carrito/checkout.html", items=items, total=total, direcciones=direcciones, metodos_pago=metodos_pago, paypal_disponible=paypal_configurado())
         else:
-            # Validar que la dirección seleccionada pertenezca al usuario en sesión
+            # Verifica pertenencia de la dirección guardada para impedir usar IDs de otros clientes
             dir_existente = Direccion.obtener_por_id(id_direccion)
             if not dir_existente or dir_existente["id_usuario"] != id_usuario:
                 flash("Dirección no válida", "danger")
                 return redirect(url_for("carrito.checkout"))
 
-        # 2. Validar Método de Pago (antes de insertar en BD)
+        # 2. Validar Método de Pago (solo se aceptan medios habilitados en `TIPOS_PAGO_CHECKOUT`)
         opcion_pago = request.form.get("opcion_pago")  # 'guardado' o 'nuevo'
         id_metodo_pago = request.form.get("id_metodo_pago", type=int)
         crear_nuevo_pago = opcion_pago == "nuevo" or not id_metodo_pago
@@ -384,7 +360,6 @@ def checkout():
                     metodos_pago = [mp for mp in MetodoPago.listar_por_usuario(id_usuario) if mp.get("tipo") in TIPOS_PAGO_CHECKOUT]
                     return render_template("carrito/checkout.html", items=items, total=total, direcciones=direcciones, metodos_pago=metodos_pago, paypal_disponible=paypal_configurado())
         else:
-            # Validar que el método de pago seleccionado pertenezca al usuario
             metodo_existente = MetodoPago.obtener_por_id(id_metodo_pago)
             if not metodo_existente or metodo_existente["id_usuario"] != id_usuario:
                 flash("Método de pago no válido", "danger")
@@ -401,7 +376,7 @@ def checkout():
                 flash("El pago con PayPal no está disponible en este momento", "danger")
                 return redirect(url_for("carrito.checkout"))
 
-        # 2.5 Persistir nueva dirección / nuevo método de pago una vez validados ambos
+        # 2.5 Superadas ambas validaciones, ahora sí guardamos la nueva dirección o método de pago en BD
         if crear_nueva_direccion:
             id_direccion = Direccion.crear(
                 id_usuario=id_usuario,
@@ -413,7 +388,7 @@ def checkout():
                 es_principal=1 if not Direccion.listar_por_usuario(id_usuario) else 0
             )
 
-        # Si el tipo es PayPal, reutiliza el método PayPal guardado del usuario o crea uno nuevo
+        # Para PayPal se reutiliza el registro previo del cliente para no llenar `metodos_pago` con filas duplicadas "PayPal"
         if tipo == "PayPal":
             metodos_usuario = MetodoPago.listar_por_usuario(id_usuario)
             mp_paypal = next((m for m in metodos_usuario if m.get("tipo") == "PayPal"), None)
@@ -434,7 +409,7 @@ def checkout():
                 es_predeterminado=1 if not MetodoPago.listar_por_usuario(id_usuario) else 0
             )
 
-        # 3. Crear pedido completo con transacción atómica (bloquea filas, descuenta stock y limpia carrito)
+        # 3. Transacción atómica (`SELECT ... FOR UPDATE`): evita sobreventa si dos clientes compran la última botella al mismo tiempo
         resultado_pedido = Pedido.crear_con_transaccion(
             id_usuario=id_usuario,
             id_direccion=id_direccion,
@@ -443,7 +418,6 @@ def checkout():
             items=items
         )
 
-        # Verificar si hubo error de stock concurrente durante la transacción
         if isinstance(resultado_pedido, dict) and resultado_pedido.get('error') == 'stock_insuficiente':
             error_info = resultado_pedido
             mensaje_error = (
@@ -461,13 +435,14 @@ def checkout():
 
         id_pedido = resultado_pedido
 
-        # Flujo según tipo de pago: PayPal crea registro de pago y redirige a pasarela
+        # Si eligió PayPal, aún NO enviamos correo de confirmación: se reserva stock y se redirige a pagar primero
         if tipo == "PayPal":
             from app.utils.moneda import cop_a_usd, obtener_tasa_cop_usd
             try:
                 tasa_cop_usd = obtener_tasa_cop_usd()
                 monto_usd = cop_a_usd(total, tasa_cop_usd)
             except ValueError:
+                # NOTA: Si falla la tasa COP->USD, el pedido ya descontó stock y vació el carrito, quedando con `monto_usd=None`.
                 tasa_cop_usd = None
                 monto_usd = None
             Pago.crear_para_pedido(
@@ -479,12 +454,11 @@ def checkout():
             )
             return redirect(url_for("pagos.paypal_checkout", id_pedido=id_pedido))
 
-        # Efectivo contra entrega: enviar confirmación por correo de inmediato
+        # En Efectivo contra entrega el pedido queda en firme de una vez y se notifica por correo
         enviar_confirmacion_pedido_por_id(id_pedido, id_usuario)
         flash("¡Tu pedido ha sido confirmado con éxito!", "success")
         return redirect(url_for("carrito.confirmacion", id_pedido=id_pedido))
 
-    # Petición GET: carga datos auxiliares para renderizar el formulario de checkout
     direcciones = Direccion.listar_por_usuario(id_usuario)
     metodos_guardados = MetodoPago.listar_por_usuario(id_usuario)
     metodos_pago = [mp for mp in metodos_guardados if mp.get("tipo") in TIPOS_PAGO_CHECKOUT]
@@ -506,19 +480,15 @@ def checkout():
 @requiere_login(mensaje="Inicia sesión para consultar tu pedido")
 def confirmacion(id_pedido):
     """
-    Muestra la página de confirmación de un pedido recién creado o pagado.
+    Muestra el comprobante en pantalla tras confirmar un pedido contra entrega o capturar PayPal.
 
-    Verifica que el pedido exista y pertenezca al usuario en sesión.
-
-    Args:
-        id_pedido (int): Identificador del pedido a mostrar.
-
-    Returns:
-        str: Plantilla HTML `carrito/confirmacion.html` renderizada.
+    Parámetros: URL `id_pedido` (int).
+    Retorna: Plantilla `carrito/confirmacion.html` o HTTP 404 si el pedido no pertenece al usuario.
     """
     id_usuario = session["id_usuario"]
     pedido = Pedido.obtener_por_id(id_pedido)
 
+    # Protección anti-IDOR: un cliente no puede ver el recibo de otro cambiando el número en la URL
     if not pedido or pedido["id_usuario"] != id_usuario:
         abort(404)
 
