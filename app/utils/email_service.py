@@ -138,9 +138,9 @@ def send_email_template(to_email, to_name, template_id, params):
 # ---------------------------------------------------------------------------
 # TEMPLATE IDs — copia el ID desde Brevo dashboard → Emails → Templates
 # ---------------------------------------------------------------------------
-TEMPLATE_BIENVENIDA    = 5   # <- cambia por el ID real de tu template
-TEMPLATE_CONFIRMACION = 4      # <- cambia por el ID real de tu template
-TEMPLATE_ESTADO_PEDIDO    = 6   # <- cambia por el ID real de tu template
+TEMPLATE_BIENVENIDA    = 7   # <- cambia por el ID real de tu template
+TEMPLATE_CONFIRMACION  = 8   # <- cambia por el ID real de tu template
+TEMPLATE_ESTADO_PEDIDO = 9   # <- cambia por el ID real de tu template
 
 
 def send_welcome_email(user_email, user_name):
@@ -333,6 +333,8 @@ def enviar_confirmacion_pedido_por_id(id_pedido, id_usuario=None):
         }
 
         # 6. Enriquecemos cada línea del pedido con el nombre del producto y su presentación
+        # NOTA: `PedidoDetalle.listar_por_pedido` ya incluye `nombre_producto` y `presentacion` en su JOIN,
+        # por lo que volver a consultar `VarianteProducto` y `Producto` por cada fila genera consultas N+1.
         for detalle in detalles:
             variante = VarianteProducto.obtener_por_id(detalle["id_variante"])
             producto = Producto.obtener_por_id(variante["id_producto"]) if variante else None
