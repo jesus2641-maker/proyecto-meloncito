@@ -12,12 +12,77 @@ Este archivo implementa el patrón Application Factory (`create_app`) que:
    y manejadores personalizados de errores HTTP (404 y 500).
 """
 
+import logging
+import os
+import re
+from pathlib import Path
 from urllib.parse import urlparse
-from flask import Flask, redirect, url_for, render_template, session, g, request, flash
+from flask import Flask, redirect, url_for, render_template, session, g, request, flash, send_from_directory
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.exceptions import RequestEntityTooLarge
 from config import Config
-from app.utils.db import init_db_app
+from app.utils.db import get_connection, init_db_app
+
+logger = logging.getLogger(__name__)
+
+# Instancia única de protección CSRF para toda la aplicación
+csrf = CSRFProtect()
+
+# Controla que init_db() se ejecute una sola vez por proceso al arrancar
+_schema_initialized = False
+_IGNORAR_SQL = re.compile(r"^\s*(CREATE\s+DATABASE|USE)\b", re.IGNORECASE)
+
+
+def init_db():
+    """
+    Inicializa el esquema de base de datos al arrancar la aplicación.
+
+    Parámetros: Ninguno (lee `database/schema.sql` desde el proyecto).
+    Retorna: `None` (ejecuta las sentencias DDL/DML iniciales o registra advertencia en log).
+    """
+    schema_path = Path(__file__).resolve().parent.parent / "database" / "schema.sql"
+    if not schema_path.is_file():
+        logger.warning("No se encontró el archivo de esquema en %s", schema_path)
+        return
+
+    contenido = schema_path.read_text(encoding="utf-8")
+    # Quitamos comentarios SQL de línea ('--') antes de separar por ';' para no descartar bloques enteros
+    lineas_limpias = [
+        linea for linea in contenido.splitlines()
+        if not linea.strip().startswith("--")
+    ]
+    # NOTA: Dividir con split(";") simple fallaría si algún texto literal o trigger futuro incluye ';'.
+    # Se filtran CREATE DATABASE y USE porque en la nube (TiDB/Render) el nombre de BD lo define el entorno.
+    sentencias = [
+        s.strip() for s in "\n".join(lineas_limpias).split(";")
+        if s.strip() and not _IGNORAR_SQL.match(s)
+    ]
+
+    conn = None
+    cursor = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        for sentencia in sentencias:
+            cursor.execute(sentencia)
+            # Consumimos filas pendientes si alguna sentencia devuelve resultados para evitar 'Unread result found'
+            if cursor.with_rows:
+                cursor.fetchall()
+        conn.commit()
+        logger.info("Esquema de base de datos verificado correctamente (%d sentencias).", len(sentencias))
+    except Exception as exc:
+        # No detenemos el arranque de Flask si la BD tarda en responder; las rutas manejarán reconexión
+        if conn is not None:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        logger.warning("No fue posible verificar/inicializar schema.sql al arrancar: %s", exc)
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
 
 
 def create_app():
@@ -44,13 +109,18 @@ def create_app():
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-    # CSRF Protection - Protege formularios y endpoints POST contra ataques Cross-Site Request Forgery
-    # NOTA: Todas las peticiones POST (formularios y fetch/AJAX) deben enviar el token CSRF o Flask las rechaza.
-    CSRFProtect(app)
+    # CSRF Protection - Inicializada una sola vez sobre la instancia de la app
+    csrf.init_app(app)
 
     # Registrar cierre automático de la conexión de BD al finalizar cada petición (teardown_appcontext)
-    # NOTA: Depende de app/utils/db.py para cerrar la conexión guardada en `g` y no dejar conexiones abiertas.
     init_db_app(app)
+
+    # Inicializar las tablas faltantes de schema.sql una sola vez al arrancar la app
+    global _schema_initialized
+    if not _schema_initialized:
+        with app.app_context():
+            init_db()
+        _schema_initialized = True
 
     # Importar blueprints (módulos de rutas organizados por dominio funcional)
     from app.routes.auth import auth_bp          # Autenticación y registro
@@ -103,8 +173,8 @@ def create_app():
         # 3. Si la URL no coincide con ninguna ruta, dejamos que Flask dispare el error 404
         if request.endpoint is None:
             return None
-        # 4. Excluimos recursos estáticos, monitoreo y los flujos de edad/login/API
-        if request.endpoint in ("static", "health") or request.blueprint in ("edad", "auth", "api"):
+        # 4. Excluimos recursos estáticos, favicon, monitoreo y los flujos de edad/login/API
+        if request.endpoint in ("static", "health", "favicon") or request.blueprint in ("edad", "auth", "api"):
             return None
 
         # En GET se vuelve a la página pedida; en POST no se puede repetir la
@@ -136,24 +206,41 @@ def create_app():
             cart_count = 0
         return {'cart_count': cart_count}
 
-    # Healthcheck para Render / balanceadores de carga: responde 200 verificando BD
+    # Favicon: evita errores 404 recurrentes en consola cuando el navegador pide /favicon.ico automáticamente
+    @app.route("/favicon.ico")
+    def favicon():
+        """
+        Entrega el icono del sitio al navegador.
+
+        Parámetros: Ninguno.
+        Retorna: Archivo `static/favicon.ico` (200) si existe, o respuesta vacía `204 No Content`.
+        """
+        ruta_favicon = os.path.join(app.static_folder, "favicon.ico")
+        if os.path.isfile(ruta_favicon):
+            return send_from_directory(
+                app.static_folder,
+                "favicon.ico",
+                mimetype="image/vnd.microsoft.icon",
+            )
+        return "", 204
+
+    # Healthcheck para Render / balanceadores de carga: comprueba que la app y el pool MySQL respondan
     @app.route("/health")
     def health():
         """
-        Endpoint de verificación de salud (healthcheck) para infraestructura PaaS.
+        Endpoint de monitoreo de salud (healthcheck) para despliegues en la nube.
 
-        Intenta abrir y cerrar una conexión a la base de datos e informa el estado
-        en formato JSON sin exponer credenciales.
-
-        Returns:
-            tuple[dict, int]: JSON con `status` y `db`, junto con código HTTP 200.
+        Parámetros: Ninguno.
+        Retorna: JSON `{"status": ..., "db": ...}` con código HTTP 200.
         """
         from app.utils.db import get_connection
         try:
             conn = get_connection()
+            # Devolvemos inmediatamente la conexión al pool para no agotar cupos en chequeos frecuentes
             conn.close()
             return {"status": "ok", "db": "ok"}, 200
         except Exception as e:
+            # TODO: Responder HTTP 503 cuando cae la BD y evitar exponer str(e) en producción para no filtrar detalles internos.
             return {"status": "degraded", "db": "unreachable", "error": str(e)}, 200
 
     # Ruta principal - Página de inicio de la tienda
@@ -275,33 +362,36 @@ def create_app():
     @app.errorhandler(RequestEntityTooLarge)
     def archivo_demasiado_grande(error):
         """
-        Informa al usuario cuando el archivo subido supera el límite de 5 MB.
+        Captura subidas mayores a 5 MB (HTTP 413) para mostrar alerta amigable en lugar de error genérico.
+
+        Parámetros: `error` (RequestEntityTooLarge) inyectado por Flask/Werkzeug.
+        Retorna: Redirección al `referrer` del mismo host o a la ruta actual con mensaje flash.
         """
         flash("La imagen supera 5 MB.", "danger")
         ref = request.referrer
+        # Validamos que el referrer pertenezca al mismo host para evitar redirecciones abiertas (Open Redirect)
         if ref and urlparse(ref).netloc == request.host:
             return redirect(ref)
+        # NOTA: Si no viene cabecera Referer en una ruta que solo acepta POST (ej. /admin/categorias/nueva),
+        # redirigir por GET a request.path provocará un error 405 Method Not Allowed; además en peticiones AJAX no devuelve JSON.
         return redirect(request.path or "/")
 
-    # Headers de seguridad HTTP aplicados a todas las respuestas de la aplicación
+    # Headers de seguridad HTTP aplicados a todas las respuestas para mitigar clickjacking, MIME sniffing y fugas de origen
     @app.after_request
     def agregar_headers_seguridad(response):
         """
-        Añade encabezados HTTP de seguridad estándar en cada respuesta.
+        Inyecta cabeceras de seguridad HTTP estándar antes de entregar cada respuesta al cliente.
 
-        Nota sobre CSP: no se activa `Content-Security-Policy` todavía porque
-        el sitio utiliza scripts de CDN, manejadores en línea y estilos inline;
-        política sugerida para fase posterior (con nonces o migración a archivos externos):
-        default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.paypal.com;
-        style-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com 'unsafe-inline';
-        img-src 'self' data: https://res.cloudinary.com;
+        Parámetros: `response` (flask.Response) respuesta generada por la vista.
+        Retorna: El mismo `response` enriquecido con cabeceras de protección del navegador.
         """
+        # NOTA: Content-Security-Policy (CSP) aún no se activa porque las plantillas usan scripts/estilos inline y CDNs externos.
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 
-        # HSTS únicamente en conexiones HTTPS reales o cuando BASE_URL usa https:// (nunca en localhost HTTP)
+        # HSTS únicamente en conexiones HTTPS reales o cuando BASE_URL usa https:// (en localhost HTTP bloquearía el navegador)
         base_url = str(app.config.get("BASE_URL", "") or "")
         if request.is_secure or base_url.startswith("https://"):
             response.headers.setdefault(

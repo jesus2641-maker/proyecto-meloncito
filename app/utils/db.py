@@ -23,7 +23,10 @@ _pool_lock = threading.Lock()
 
 
 def _resolver_pool_size():
-    """Lee DB_POOL_SIZE desde el entorno (por defecto 5)."""
+    """
+    Lee `DB_POOL_SIZE` desde las variables de entorno (por defecto 5 conexiones).
+    Si el valor no es un entero positivo válido, retorna 5 de forma segura.
+    """
     raw = os.getenv("DB_POOL_SIZE", "5")
     try:
         val = int(str(raw).strip())
@@ -33,7 +36,10 @@ def _resolver_pool_size():
 
 
 def _advertir_pool_vs_threads(pool_size):
-    """Advierte en el log si DB_POOL_SIZE es menor que GUNICORN_THREADS."""
+    """
+    Advierte en el log si `DB_POOL_SIZE` es menor que `GUNICORN_THREADS`,
+    porque en ese caso algunos hilos de peticiones HTTP podrían agotarlo.
+    """
     raw_threads = os.getenv("GUNICORN_THREADS")
     if not raw_threads:
         return
@@ -51,13 +57,19 @@ def _advertir_pool_vs_threads(pool_size):
 
 
 def _get_pool():
-    """Obtiene o inicializa de forma perezosa el pool de conexiones MySQL."""
+    """
+    Obtiene o inicializa de forma perezosa (lazy) el pool de conexiones MySQL.
+    Usa doble verificación con candado (`_pool_lock`) para que sea seguro en entornos multihilo.
+    """
     global _pool
     if _pool is None:
         with _pool_lock:
             if _pool is None:
                 pool_size = _resolver_pool_size()
                 _advertir_pool_vs_threads(pool_size)
+                # `pool_reset_session=True` limpia variables/transacciones pendientes al devolver la conexión al pool.
+                # NOTA: `mysql-connector-python` impone por defecto un máximo de 32 conexiones por pool;
+                # si `DB_POOL_SIZE` supera 32, lanzará `PoolError`.
                 _pool = mysql.connector.pooling.MySQLConnectionPool(
                     pool_name="beerhouse",
                     pool_size=pool_size,
@@ -87,9 +99,11 @@ def get_connection():
         pool = _get_pool()
         conn = pool.get_connection()
         try:
+            # Comprobamos con `ping` que el servidor no haya cerrado la conexión por inactividad (ej. TiDB Cloud)
             conn.ping(reconnect=True, attempts=2, delay=1)
             return conn
         except Exception:
+            # Si la conexión tomada del pool estaba caída y no reconectó, la descartamos y pedimos otra
             logger.debug("Conexión del pool inválida al hacer ping; solicitando otra", exc_info=True)
             try:
                 conn.close()
